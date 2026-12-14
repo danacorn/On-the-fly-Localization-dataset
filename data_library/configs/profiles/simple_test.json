@@ -1,0 +1,59 @@
+{
+  "scene": {
+    "duration": 0.4,
+    "trajectory_points": 4,
+    "synthetic_audio": true,
+    "fixed_rir_seconds": 0.25
+  },
+  "rir": {
+    "backend": "hybrid",
+    "early_order": 1,
+    "late_paths": 24
+  },
+  "splits": {
+    "train": {
+      "count": 16,
+      "t60": [
+        0.12,
+        0.2
+      ]
+    },
+    "val": {
+      "count": 4,
+      "seed": 2,
+      "t60": [
+        0.12,
+        0.2
+      ]
+    },
+    "test": {
+      "count": 4,
+      "seed": 3,
+      "t60": [
+        0.12,
+        0.2
+      ],
+      "white_snr": [
+        -15.0,
+        25.0
+      ],
+      "directional_snr": [
+        -15.0,
+        25.0
+      ]
+    }
+  },
+  "loader": {
+    "splits": {
+      "train": {
+        "batch_size": 2
+      },
+      "val": {
+        "batch_size": 2
+      },
+      "test": {
+        "batch_size": 2
+      }
+    }
+  }
+}

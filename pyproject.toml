@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68", "wheel>=0.40"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "moving-rir-dataset"
+version = "0.15.0"
+description = "On-the-fly batch parallel multichannel moving-source & array dataloader for PyTorch"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+examples = ["pandas>=2", "matplotlib>=3.7", "pillow>=9", "filelock>=3"]
+notebooks = ["jupyterlab>=4", "matplotlib>=3.7"]
+test = ["pytest>=7"]
+
+[project.scripts]
+moving-rir-check = "data_library.check_data:main"
+moving-rir-tune = "data_library.autotune:main"
+
+[tool.setuptools]
+packages = ["data_library", "data_library.simulation", "data_library.simulation.external", "moving_rir"]
+package-dir = { moving_rir = "data_library/_compat" }
+include-package-data = false
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["data_library/requirements.txt"]}
+
+[tool.setuptools.package-data]
+data_library = [
+    "py.typed", "requirements.txt", "README.md",
+    "configs/README.md", "configs/*.json", "configs/defaults/*.json",
+    "configs/profiles/*.json", "configs/renderer/*.json",
+    "configs/found_fastest_preset/README.md", "configs/found_fastest_preset/*.json",
+    "configs/found_fastest_preset/*/*.json",
+    "configs/found_fastest_preset/by_batch_size/*/*/*.json",
+]
+
+"data_library.simulation.external" = ["README.md"]

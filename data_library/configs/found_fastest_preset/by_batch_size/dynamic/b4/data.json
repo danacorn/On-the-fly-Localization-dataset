@@ -1,0 +1,269 @@
+{
+  "mic_positions": [
+    [
+      -0.02800000086426735,
+      0.029999999329447746,
+      -0.03999999910593033
+    ],
+    [
+      0.006000000052154064,
+      0.05700000002980232,
+      0.0
+    ],
+    [
+      0.02199999988079071,
+      0.02199999988079071,
+      -0.04600000008940697
+    ],
+    [
+      -0.054999999701976776,
+      -0.024000000208616257,
+      -0.02500000037252903
+    ],
+    [
+      -0.03099999949336052,
+      0.023000000044703484,
+      0.041999999433755875
+    ],
+    [
+      -0.03200000151991844,
+      0.010999999940395355,
+      0.04600000008940697
+    ],
+    [
+      -0.02500000037252903,
+      -0.003000000026077032,
+      0.050999999046325684
+    ],
+    [
+      -0.035999998450279236,
+      -0.027000000700354576,
+      0.03799999877810478
+    ],
+    [
+      -0.03500000014901161,
+      -0.0430000014603138,
+      0.02500000037252903
+    ],
+    [
+      0.028999999165534973,
+      -0.04800000041723251,
+      -0.012000000104308128
+    ],
+    [
+      0.03400000184774399,
+      -0.029999999329447746,
+      0.03700000047683716
+    ],
+    [
+      0.03500000014901161,
+      0.02500000037252903,
+      0.039000000804662704
+    ]
+  ],
+  "scene": {
+    "fs": 16000,
+    "duration": 5.0,
+    "sources": [
+      1,
+      2
+    ],
+    "max_sources": 2,
+    "room_min": [
+      3.0,
+      3.0,
+      2.5
+    ],
+    "room_max": [
+      11.0,
+      8.0,
+      6.0
+    ],
+    "abs_weights_min": [
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5,
+      0.5
+    ],
+    "abs_weights_max": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "noise_mode_probabilities": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+    ],
+    "snr_time_variation_db": 0.0,
+    "snr_control_period": 1.0,
+    "directional_sources": 1,
+    "trajectory_points": 50,
+    "rir_rate_hz": null,
+    "source_state": "mobile",
+    "trajectory_types": [
+      "bezier",
+      "sinusoid",
+      "linear"
+    ],
+    "static_probability": 0.25,
+    "array_moving": true,
+    "array_rotating": true,
+    "random_initial_orientation": true,
+    "source_max_speed": 1.5,
+    "array_max_speed": 0.35,
+    "array_max_rotation_deg_s": 20.0,
+    "wall_margin": 0.2,
+    "min_source_array_distance": 0.5,
+    "min_source_source_distance": 0.1,
+    "array_pos_min": [
+      0.3,
+      0.3,
+      0.3
+    ],
+    "array_pos_max": [
+      0.7,
+      0.7,
+      0.6
+    ],
+    "source_gain_db": [
+      0.0,
+      0.0
+    ],
+    "clean_silence": true,
+    "activity_dropout_probability": 0.2,
+    "activity_dropout_max_seconds": 2.0,
+    "segment_length": 3328,
+    "segment_step": 3072,
+    "peak_limit": 0.95,
+    "max_audio_retries": 64,
+    "synthetic_audio": false,
+    "fixed_rir_seconds": 0.6,
+    "ola_window": "hann",
+    "direct_render_mode": "rir_ola"
+  },
+  "rir": {
+    "c": 343.0,
+    "backend": "hybrid",
+    "direct_only": false,
+    "early_order": 2,
+    "hybrid_early_coverage": "order",
+    "late_paths": 1024,
+    "tail_db": 80.0,
+    "fractional_taps": 9,
+    "reference_fractional_taps": 81,
+    "direct_jitter_fraction": 0.5,
+    "early_jitter_fraction": 1.0,
+    "common_jitter_samples": 0.1,
+    "jitter_angle_deg": 3.0,
+    "jitter_phase_deg": 10.0,
+    "jitter_frequency_hz": 4000.0,
+    "jitter_bound_mode": "array",
+    "late_start_seconds": 0.02,
+    "late_level_db": 0.0,
+    "fram_images": [
+      1024,
+      4096
+    ],
+    "fram_a": -1.0,
+    "fram_b": 1.0,
+    "fram_tau": 0.1,
+    "fram_gain_budget_db": 3.0,
+    "fram_polarity": "per_mic",
+    "fram_negative_probability": 0.5,
+    "fram_direction_sampling": "legacy",
+    "fram_early": "random",
+    "fram_sampling": "full",
+    "fram_energy_reference_images": 3072,
+    "wall_jitter_samples": 0.0,
+    "hybrid_late_paths_min": null,
+    "hybrid_late_sampling": "stratified",
+    "late_policy": "native",
+    "late_handoff_seconds": 0.05,
+    "late_calibration_ms": 10.0,
+    "late_crossfade_ms": 5.0,
+    "late_spatial_mode": "independent",
+    "late_plane_waves": 12,
+    "end_fade_ms": 0.0
+  },
+  "splits": {
+    "train": {
+      "mode": "otf",
+      "count": 512,
+      "seed": 1,
+      "t60": [
+        0.2,
+        1.3
+      ],
+      "white_snr": [
+        -5.0,
+        20.0
+      ],
+      "directional_snr": [
+        -5.0,
+        20.0
+      ],
+      "trajectory_height_profile": {
+        "probability": 0.5,
+        "array_center_z_m": [
+          1.5,
+          1.7
+        ],
+        "speech_z_m": [
+          1.25,
+          1.6
+        ]
+      },
+      "rir_ranges": {},
+      "t60_curriculum": null,
+      "rir_mix": []
+    },
+    "val": {
+      "mode": "otf",
+      "count": 300,
+      "seed": 1,
+      "t60": [
+        0.2,
+        1.3
+      ],
+      "white_snr": [
+        -5.0,
+        20.0
+      ],
+      "directional_snr": [
+        -5.0,
+        20.0
+      ],
+      "trajectory_height_profile": null,
+      "rir_ranges": {},
+      "t60_curriculum": null,
+      "rir_mix": []
+    },
+    "test": {
+      "mode": "otf",
+      "count": 1000,
+      "seed": 1,
+      "t60": [
+        0.2,
+        1.3
+      ],
+      "white_snr": [
+        -5.0,
+        20.0
+      ],
+      "directional_snr": [
+        -5.0,
+        20.0
+      ],
+      "trajectory_height_profile": null,
+      "rir_ranges": {},
+      "t60_curriculum": null,
+      "rir_mix": []
+    }
+  }
+}

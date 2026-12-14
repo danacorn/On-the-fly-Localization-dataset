@@ -1,0 +1,15 @@
+{
+  "preset": "hybrid_native_5s",
+  "paths": "paths.json",
+  "scene": {
+    "duration": 5.0
+  },
+  "splits": {
+    "train": {
+      "t60": [
+        0.2,
+        1.3
+      ]
+    }
+  }
+}

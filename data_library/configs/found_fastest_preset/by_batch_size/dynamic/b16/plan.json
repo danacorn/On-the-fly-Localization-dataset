@@ -1,0 +1,13 @@
+{
+  "data": "data.json",
+  "loader": "loader.json",
+  "paths": "paths.json",
+  "training": {
+    "accumulate_loader_batches": 2
+  },
+  "evaluation": {
+    "datasets": [
+      "simulated"
+    ]
+  }
+}

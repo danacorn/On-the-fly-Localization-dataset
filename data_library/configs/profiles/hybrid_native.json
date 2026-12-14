@@ -1,0 +1,12 @@
+{
+  "rir": {
+    "backend": "hybrid"
+  },
+  "loader": {
+    "render": {
+      "otf_mode": "tensor_otf",
+      "fixed_reuse_buffers": true,
+      "render_prefetch_batches": 1
+    }
+  }
+}

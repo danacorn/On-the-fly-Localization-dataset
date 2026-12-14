@@ -1,0 +1,26 @@
+{
+  "conv_backend": "vectorized",
+  "conv_chunk_size": 16,
+  "source_chunk_size": 4,
+  "rir": {
+    "memory_budget_mb": 6144,
+    "trajectory_chunk": 50,
+    "path_chunk": 256
+  },
+  "trajectory_points": 50,
+  "rir_rate_hz": null,
+  "direct_render_mode": "samplewise",
+  "ola_window": "linear",
+  "scene_render_mode": "batched",
+  "scene_microbatch_size": 16,
+  "scene_memory_budget_mb": 8192,
+  "rir_scatter_backend": "auto",
+  "precompute_labels": true,
+  "precompute_white_noise": true,
+  "worker_cpu_threads": 1,
+  "render_prefetch_batches": 0,
+  "renderer_model_reserve_mb": 0,
+  "audio_cache_mb": 128,
+  "audio_cache_dir": null,
+  "recipe_transport": "shared_memory"
+}

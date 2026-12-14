@@ -1,0 +1,7 @@
+{
+  "train": ["../datasets/LibriSpeech/train-clean-100", "../datasets/LibriSpeech/train-clean-360", "../datasets/LibriSpeech/train-other-500"],
+  "val": "../datasets/LibriSpeech/dev-clean",
+  "test": "../datasets/LibriSpeech/test-clean",
+  "noise": "../datasets/noise",
+  "locata": "../datasets/LOCATA"
+}

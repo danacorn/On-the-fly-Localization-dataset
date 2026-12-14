@@ -1,0 +1,4 @@
+{
+  "factory": "losses.direction_pit:build",
+  "kwargs": {"direction_weight": 1.0, "activity_weight": 1.0}
+}

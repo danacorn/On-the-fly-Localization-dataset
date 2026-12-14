@@ -1,0 +1,31 @@
+{
+  "rir": {
+    "fram_images": [
+      256,
+      512
+    ],
+    "fram_direction_sampling": "isotropic",
+    "fram_early": "wall_anchored",
+    "fram_sampling": "early_focused",
+    "wall_jitter_samples": 0.25,
+    "late_policy": "gpu_diffuse",
+    "late_spatial_mode": "plane_waves",
+    "end_fade_ms": 5.0
+  },
+  "splits": {
+    "train": {
+      "count": 512,
+      "trajectory_height_profile": {
+        "probability": 0.5,
+        "array_center_z_m": [
+          1.5,
+          1.7
+        ],
+        "speech_z_m": [
+          1.25,
+          1.6
+        ]
+      }
+    }
+  }
+}

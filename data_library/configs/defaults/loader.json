@@ -1,0 +1,57 @@
+{
+  "device": "auto",
+  "num_workers": 0,
+  "pin_memory": true,
+  "prefetch_factor": 2,
+  "persistent_workers": true,
+  "render": {
+    "audio_cache_mb": 128,
+    "conv_backend": "vectorized",
+    "conv_chunk_size": 50,
+    "conv_precision": "fp32",
+    "early_rir_seconds": 0.1,
+    "fixed_reuse_buffers": false,
+    "fixed_workspace_mb": 512,
+    "late_ola_stride": 1,
+    "ola_backend": "auto",
+    "otf_mode": "dynamic_otf",
+    "parallel_level": 3,
+    "precompute_labels": true,
+    "precompute_white_noise": true,
+    "recipe_transport": "shared_memory",
+    "render_prefetch_batches": 0,
+    "renderer_model_reserve_mb": 512,
+    "rir_scatter_backend": "auto",
+    "scene_grouping": "input_order",
+    "scene_memory_budget_mb": 2048,
+    "scene_microbatch_size": 2,
+    "scene_render_mode": "batched",
+    "source_chunk_size": 2,
+    "tensor_fixed_capacity": true,
+    "worker_cpu_threads": 1,
+    "worker_start_method": "spawn",
+    "direct_sample_chunk": 4096
+  },
+  "rir_chunks": {
+    "memory_budget_mb": 1024,
+    "trajectory_chunk": 16,
+    "path_chunk": 256
+  },
+  "splits": {
+    "train": {
+      "batch_size": 4,
+      "shuffle": true,
+      "drop_last": false
+    },
+    "val": {
+      "batch_size": 1,
+      "shuffle": false,
+      "drop_last": false
+    },
+    "test": {
+      "batch_size": 1,
+      "shuffle": false,
+      "drop_last": false
+    }
+  }
+}

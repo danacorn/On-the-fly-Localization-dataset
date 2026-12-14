@@ -1,0 +1,61 @@
+{
+  "datasets": [
+    "simulated"
+  ],
+  "validation": {
+    "thresholds": [
+      0.3,
+      0.5
+    ],
+    "gt_threshold": 0.6666666666666666,
+    "angle_gate_deg": 30.0,
+    "objective": "max_f1"
+  },
+  "test": {
+    "threshold": null,
+    "gt_threshold": 0.6666666666666666,
+    "angle_gate_deg": 30.0
+  },
+  "simulated": {
+    "limit": 2
+  },
+  "locata": {
+    "root": null,
+    "array": "benchmark2",
+    "splits": [
+      "eval"
+    ],
+    "tasks": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "recordings": [],
+    "max_recordings_per_task": null,
+    "trim_initial_silence": false,
+    "max_seconds": null,
+    "window_seconds": null
+  },
+  "visualization": {
+    "save_predictions": 1,
+    "plots": false,
+    "gif": false,
+    "frame_stride": 1,
+    "fps": 8,
+    "dpi": 90,
+    "point_size": 16,
+    "show_inactive": false,
+    "azimuth_limits": [
+      -180,
+      180
+    ],
+    "colatitude_limits": [
+      0,
+      180
+    ],
+    "best_validation_preview": false
+  }
+}

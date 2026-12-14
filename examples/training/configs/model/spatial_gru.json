@@ -1,0 +1,4 @@
+{
+  "factory": "models.spatial_gru:build",
+  "kwargs": {"hidden_size": 96, "bands": 16, "fft_length": 512, "stft_hop": 256}
+}

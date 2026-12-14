@@ -1,0 +1,728 @@
+{
+  "version": "0.15.0",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.14.0+cu130",
+  "ablation_b64": {
+    "0_prev_baseline_input_order": {
+      "scenes_per_second": 188.52,
+      "ms_per_scene": 5.304,
+      "ms_per_batch": 339.48,
+      "peak_mib": 9839.5,
+      "epoch_speeds": [
+        188.52,
+        184.47,
+        191.22
+      ]
+    },
+    "1_prev_fft_grouping_torch_ola": {
+      "scenes_per_second": 201.62,
+      "ms_per_scene": 4.96,
+      "ms_per_batch": 317.43,
+      "peak_mib": 10048.9,
+      "epoch_speeds": [
+        201.62,
+        209.83,
+        198.75
+      ]
+    },
+    "2_add_1p1_triton_fused_ola": {
+      "scenes_per_second": 240.56,
+      "ms_per_scene": 4.157,
+      "ms_per_batch": 266.05,
+      "peak_mib": 10202.1,
+      "epoch_speeds": [
+        193.74,
+        248.6,
+        240.56
+      ]
+    },
+    "3_add_1p2_worker_prepared_batch": {
+      "scenes_per_second": 242.13,
+      "ms_per_scene": 4.13,
+      "ms_per_batch": 264.32,
+      "peak_mib": 9525.0,
+      "epoch_speeds": [
+        242.13,
+        242.99,
+        233.99
+      ]
+    }
+  },
+  "overall_fastest": {
+    "dynamic": {
+      "scenes_per_second": 244.21,
+      "ms_per_scene": 4.095,
+      "peak_mib": 9548.3,
+      "settings": {
+        "batch_size": 64,
+        "scene_microbatch_size": 32,
+        "num_workers": 8,
+        "prefetch_factor": 1,
+        "render_prefetch_batches": 0,
+        "scene_grouping": "fft",
+        "memory_budget_mb": 14336,
+        "scene_memory_budget_mb": 22528,
+        "path_chunk": 1024,
+        "trajectory_chunk": 50
+      },
+      "max_abs_diff": 2.2351741790771484e-08
+    },
+    "fixed_0p6s": {
+      "scenes_per_second": 349.61,
+      "ms_per_scene": 2.86,
+      "peak_mib": 16050.0,
+      "settings": {
+        "batch_size": 64,
+        "scene_microbatch_size": 64,
+        "num_workers": 8,
+        "prefetch_factor": 1,
+        "render_prefetch_batches": 1,
+        "memory_budget_mb": 16384,
+        "scene_memory_budget_mb": 22528,
+        "path_chunk": 512,
+        "trajectory_chunk": 50
+      },
+      "max_abs_diff": 2.2351741790771484e-08
+    }
+  },
+  "by_batch_size": {
+    "dynamic": {
+      "1": {
+        "scenes_per_second": 112.3,
+        "ms_per_batch": 8.91,
+        "ms_per_scene": 8.905,
+        "peak_mib": 5176.5,
+        "accumulate_for_32": 32,
+        "settings": {
+          "batch_size": 1,
+          "scene_microbatch_size": 1,
+          "num_workers": 4,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 1.862645149230957e-08
+      },
+      "2": {
+        "scenes_per_second": 136.89,
+        "ms_per_batch": 14.61,
+        "ms_per_scene": 7.305,
+        "peak_mib": 1044.9,
+        "accumulate_for_32": 16,
+        "settings": {
+          "batch_size": 2,
+          "scene_microbatch_size": 2,
+          "num_workers": 4,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.4563632905483246e-08
+      },
+      "4": {
+        "scenes_per_second": 162.59,
+        "ms_per_batch": 24.6,
+        "ms_per_scene": 6.15,
+        "peak_mib": 2072.4,
+        "accumulate_for_32": 8,
+        "settings": {
+          "batch_size": 4,
+          "scene_microbatch_size": 4,
+          "num_workers": 6,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.491287887096405e-08
+      },
+      "8": {
+        "scenes_per_second": 205.62,
+        "ms_per_batch": 38.91,
+        "ms_per_scene": 4.863,
+        "peak_mib": 4045.9,
+        "accumulate_for_32": 4,
+        "settings": {
+          "batch_size": 8,
+          "scene_microbatch_size": 8,
+          "num_workers": 6,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.4971086531877518e-08
+      },
+      "16": {
+        "scenes_per_second": 201.78,
+        "ms_per_batch": 79.29,
+        "ms_per_scene": 4.956,
+        "peak_mib": 7061.2,
+        "accumulate_for_32": 2,
+        "settings": {
+          "batch_size": 16,
+          "scene_microbatch_size": 16,
+          "num_workers": 8,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.60770320892334e-08
+      },
+      "32": {
+        "scenes_per_second": 193.4,
+        "ms_per_batch": 165.46,
+        "ms_per_scene": 5.171,
+        "peak_mib": 6903.8,
+        "accumulate_for_32": 1,
+        "settings": {
+          "batch_size": 32,
+          "scene_microbatch_size": 16,
+          "num_workers": 8,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "fft",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 1024,
+          "memory_budget_mb": 14336,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      }
+    },
+    "fixed_0p6s": {
+      "1": {
+        "scenes_per_second": 131.53,
+        "ms_per_batch": 7.6,
+        "ms_per_scene": 7.603,
+        "peak_mib": 492.5,
+        "accumulate_for_32": 32,
+        "settings": {
+          "batch_size": 1,
+          "scene_microbatch_size": 1,
+          "num_workers": 4,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.9802322387695312e-08
+      },
+      "2": {
+        "scenes_per_second": 135.47,
+        "ms_per_batch": 14.76,
+        "ms_per_scene": 7.382,
+        "peak_mib": 844.7,
+        "accumulate_for_32": 16,
+        "settings": {
+          "batch_size": 2,
+          "scene_microbatch_size": 2,
+          "num_workers": 4,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      },
+      "4": {
+        "scenes_per_second": 196.46,
+        "ms_per_batch": 20.36,
+        "ms_per_scene": 5.09,
+        "peak_mib": 1518.4,
+        "accumulate_for_32": 8,
+        "settings": {
+          "batch_size": 4,
+          "scene_microbatch_size": 4,
+          "num_workers": 6,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      },
+      "8": {
+        "scenes_per_second": 204.0,
+        "ms_per_batch": 39.22,
+        "ms_per_scene": 4.902,
+        "peak_mib": 3176.8,
+        "accumulate_for_32": 4,
+        "settings": {
+          "batch_size": 8,
+          "scene_microbatch_size": 8,
+          "num_workers": 6,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      },
+      "16": {
+        "scenes_per_second": 275.18,
+        "ms_per_batch": 58.14,
+        "ms_per_scene": 3.634,
+        "peak_mib": 5512.7,
+        "accumulate_for_32": 2,
+        "settings": {
+          "batch_size": 16,
+          "scene_microbatch_size": 16,
+          "num_workers": 8,
+          "prefetch_factor": 2,
+          "render_prefetch_batches": 1,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      },
+      "32": {
+        "scenes_per_second": 339.2,
+        "ms_per_batch": 94.34,
+        "ms_per_scene": 2.948,
+        "peak_mib": 9284.8,
+        "accumulate_for_32": 1,
+        "settings": {
+          "batch_size": 32,
+          "scene_microbatch_size": 32,
+          "num_workers": 8,
+          "prefetch_factor": 1,
+          "render_prefetch_batches": 0,
+          "scene_grouping": "input_order",
+          "recipe_transport": "shared_memory",
+          "rir_scatter_backend": "auto",
+          "ola_backend": "auto",
+          "trajectory_chunk": 50,
+          "path_chunk": 512,
+          "memory_budget_mb": 16384,
+          "scene_memory_budget_mb": 22528
+        },
+        "max_abs_diff": 2.2351741790771484e-08
+      }
+    }
+  },
+  "mode_sweep_dynamic": {
+    "1": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 96.37,
+        "ms_per_scene": 10.377,
+        "ms_per_batch": 10.38,
+        "peak_mib": 4597.3
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 114.05,
+        "ms_per_scene": 8.768,
+        "ms_per_batch": 8.77,
+        "peak_mib": 2550.6
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 93.47,
+        "ms_per_scene": 10.699,
+        "ms_per_batch": 10.7,
+        "peak_mib": 834.9
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 79.61,
+        "ms_per_scene": 12.561,
+        "ms_per_batch": 12.56,
+        "peak_mib": 829.4
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 101.98,
+        "ms_per_scene": 9.806,
+        "ms_per_batch": 9.81,
+        "peak_mib": 837.7
+      }
+    },
+    "2": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 124.61,
+        "ms_per_scene": 8.025,
+        "ms_per_batch": 16.05,
+        "peak_mib": 1833.6
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 131.91,
+        "ms_per_scene": 7.581,
+        "ms_per_batch": 15.16,
+        "peak_mib": 1705.9
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 134.11,
+        "ms_per_scene": 7.457,
+        "ms_per_batch": 14.91,
+        "peak_mib": 1156.5
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 134.84,
+        "ms_per_scene": 7.416,
+        "ms_per_batch": 14.83,
+        "peak_mib": 1210.0
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 129.35,
+        "ms_per_scene": 7.731,
+        "ms_per_batch": 15.46,
+        "peak_mib": 1164.1
+      }
+    },
+    "4": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 134.66,
+        "ms_per_scene": 7.426,
+        "ms_per_batch": 29.7,
+        "peak_mib": 2981.4
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 173.25,
+        "ms_per_scene": 5.772,
+        "ms_per_batch": 23.09,
+        "peak_mib": 2649.5
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 158.13,
+        "ms_per_scene": 6.324,
+        "ms_per_batch": 25.29,
+        "peak_mib": 1843.7
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 177.26,
+        "ms_per_scene": 5.641,
+        "ms_per_batch": 22.57,
+        "peak_mib": 1849.9
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 198.01,
+        "ms_per_scene": 5.05,
+        "ms_per_batch": 20.2,
+        "peak_mib": 1726.4
+      }
+    },
+    "8": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 149.23,
+        "ms_per_scene": 6.701,
+        "ms_per_batch": 53.61,
+        "peak_mib": 5309.7
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 199.39,
+        "ms_per_scene": 5.015,
+        "ms_per_batch": 40.12,
+        "peak_mib": 4699.7
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 181.42,
+        "ms_per_scene": 5.512,
+        "ms_per_batch": 44.1,
+        "peak_mib": 3061.9
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 203.61,
+        "ms_per_scene": 4.911,
+        "ms_per_batch": 39.29,
+        "peak_mib": 2980.3
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 195.33,
+        "ms_per_scene": 5.119,
+        "ms_per_batch": 40.96,
+        "peak_mib": 2774.6
+      }
+    },
+    "16": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 159.11,
+        "ms_per_scene": 6.285,
+        "ms_per_batch": 100.56,
+        "peak_mib": 8056.9
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 208.17,
+        "ms_per_scene": 4.804,
+        "ms_per_batch": 76.86,
+        "peak_mib": 7499.9
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 191.05,
+        "ms_per_scene": 5.234,
+        "ms_per_batch": 83.75,
+        "peak_mib": 5408.3
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 220.78,
+        "ms_per_scene": 4.529,
+        "ms_per_batch": 72.47,
+        "peak_mib": 5541.8
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 230.97,
+        "ms_per_scene": 4.329,
+        "ms_per_batch": 69.27,
+        "peak_mib": 4913.5
+      }
+    },
+    "32": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 164.56,
+        "ms_per_scene": 6.077,
+        "ms_per_batch": 194.46,
+        "peak_mib": 8578.7
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 207.75,
+        "ms_per_scene": 4.813,
+        "ms_per_batch": 154.03,
+        "peak_mib": 7517.6
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 179.02,
+        "ms_per_scene": 5.586,
+        "ms_per_batch": 178.75,
+        "peak_mib": 5484.7
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 194.97,
+        "ms_per_scene": 5.129,
+        "ms_per_batch": 164.13,
+        "peak_mib": 5431.2
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 216.21,
+        "ms_per_scene": 4.625,
+        "ms_per_batch": 148.01,
+        "peak_mib": 5418.8
+      }
+    },
+    "64": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 190.13,
+        "ms_per_scene": 5.26,
+        "ms_per_batch": 336.62,
+        "peak_mib": 10449.3
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 249.75,
+        "ms_per_scene": 4.004,
+        "ms_per_batch": 256.26,
+        "peak_mib": 9576.5
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 210.76,
+        "ms_per_scene": 4.745,
+        "ms_per_batch": 303.67,
+        "peak_mib": 10545.2
+      },
+      "optin_2p3_dual_r4": {
+        "scenes_per_second": 244.18,
+        "ms_per_scene": 4.095,
+        "ms_per_batch": 262.1,
+        "peak_mib": 10792.2
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 270.36,
+        "ms_per_scene": 3.699,
+        "ms_per_batch": 236.72,
+        "peak_mib": 10911.1
+      }
+    }
+  },
+  "mode_sweep_fixed_0p6s": {
+    "1": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 130.67,
+        "ms_per_scene": 7.653,
+        "ms_per_batch": 7.65,
+        "peak_mib": 3459.5
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 131.59,
+        "ms_per_scene": 7.6,
+        "ms_per_batch": 7.6,
+        "peak_mib": 1171.0
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 130.76,
+        "ms_per_scene": 7.648,
+        "ms_per_batch": 7.65,
+        "peak_mib": 1185.2
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 121.73,
+        "ms_per_scene": 8.215,
+        "ms_per_batch": 8.22,
+        "peak_mib": 1152.3
+      }
+    },
+    "4": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 183.11,
+        "ms_per_scene": 5.461,
+        "ms_per_batch": 21.85,
+        "peak_mib": 2220.0
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 190.07,
+        "ms_per_scene": 5.261,
+        "ms_per_batch": 21.04,
+        "peak_mib": 2324.1
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 193.81,
+        "ms_per_scene": 5.16,
+        "ms_per_batch": 20.64,
+        "peak_mib": 2342.3
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 189.57,
+        "ms_per_scene": 5.275,
+        "ms_per_batch": 21.1,
+        "peak_mib": 1970.9
+      }
+    },
+    "16": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 231.56,
+        "ms_per_scene": 4.318,
+        "ms_per_batch": 69.1,
+        "peak_mib": 6066.8
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 275.85,
+        "ms_per_scene": 3.625,
+        "ms_per_batch": 58.0,
+        "peak_mib": 6194.7
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 248.95,
+        "ms_per_scene": 4.017,
+        "ms_per_batch": 64.27,
+        "peak_mib": 4479.2
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 241.8,
+        "ms_per_scene": 4.136,
+        "ms_per_batch": 66.17,
+        "peak_mib": 3825.0
+      }
+    },
+    "32": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 282.53,
+        "ms_per_scene": 3.54,
+        "ms_per_batch": 113.26,
+        "peak_mib": 9958.4
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 344.86,
+        "ms_per_scene": 2.9,
+        "ms_per_batch": 92.79,
+        "peak_mib": 9239.8
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 329.81,
+        "ms_per_scene": 3.032,
+        "ms_per_batch": 97.03,
+        "peak_mib": 9668.0
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 352.63,
+        "ms_per_scene": 2.836,
+        "ms_per_batch": 90.75,
+        "peak_mib": 7529.5
+      }
+    },
+    "64": {
+      "baseline_torch_fp32": {
+        "scenes_per_second": 307.15,
+        "ms_per_scene": 3.256,
+        "ms_per_batch": 208.37,
+        "peak_mib": 14219.0
+      },
+      "lossless_1p1_1p2": {
+        "scenes_per_second": 384.54,
+        "ms_per_scene": 2.601,
+        "ms_per_batch": 166.43,
+        "peak_mib": 15636.1
+      },
+      "optin_2p2_fp16": {
+        "scenes_per_second": 365.72,
+        "ms_per_scene": 2.734,
+        "ms_per_batch": 175.0,
+        "peak_mib": 17789.2
+      },
+      "optin_2p2_2p3_fp16_dual_r4": {
+        "scenes_per_second": 399.33,
+        "ms_per_scene": 2.504,
+        "ms_per_batch": 160.27,
+        "peak_mib": 14831.7
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "rir": {
+    "backend": "hybrid",
+    "hybrid_early_coverage": "to_handoff",
+    "wall_jitter_samples": 0.25,
+    "late_policy": "torch_diffuse",
+    "end_fade_ms": 5.0
+  }
+}

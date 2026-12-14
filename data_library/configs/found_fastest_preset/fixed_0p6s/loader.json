@@ -1,0 +1,57 @@
+{
+  "device": "cuda:0",
+  "num_workers": 8,
+  "pin_memory": true,
+  "prefetch_factor": 1,
+  "persistent_workers": true,
+  "render": {
+    "audio_cache_mb": 128,
+    "conv_backend": "vectorized",
+    "conv_chunk_size": 50,
+    "fixed_reuse_buffers": true,
+    "fixed_workspace_mb": 4096,
+    "otf_mode": "tensor_otf",
+    "parallel_level": 3,
+    "precompute_labels": true,
+    "precompute_white_noise": true,
+    "recipe_transport": "shared_memory",
+    "render_prefetch_batches": 1,
+    "renderer_model_reserve_mb": 0,
+    "rir_scatter_backend": "auto",
+    "scene_grouping": "input_order",
+    "scene_memory_budget_mb": 22528,
+    "scene_microbatch_size": 64,
+    "scene_render_mode": "batched",
+    "source_chunk_size": 2,
+    "tensor_fixed_capacity": true,
+    "worker_cpu_threads": 1,
+    "worker_start_method": "spawn",
+    "direct_sample_chunk": 4096,
+    "ola_backend": "auto",
+    "conv_precision": "fp32",
+    "late_ola_stride": 1,
+    "early_rir_seconds": 0.1
+  },
+  "rir_chunks": {
+    "memory_budget_mb": 16384,
+    "trajectory_chunk": 50,
+    "path_chunk": 512
+  },
+  "splits": {
+    "train": {
+      "batch_size": 64,
+      "shuffle": true,
+      "drop_last": false
+    },
+    "val": {
+      "batch_size": 1,
+      "shuffle": false,
+      "drop_last": false
+    },
+    "test": {
+      "batch_size": 1,
+      "shuffle": false,
+      "drop_last": false
+    }
+  }
+}

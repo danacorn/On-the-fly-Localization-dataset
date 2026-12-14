@@ -1,0 +1,13 @@
+{
+  "name": "simple-test",
+  "mode": "train_test",
+  "output_root": "../../outputs",
+  "checkpoint": null,
+  "model": "../model/spatial_gru.json",
+  "loss": "../loss/direction_pit.json",
+  "training": "../training/simple_test.json",
+  "evaluation": "../evaluation/simple_test.json",
+  "logging": "../logging/local.json",
+  "preset": "simple_test",
+  "paths": null
+}

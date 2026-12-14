@@ -1,0 +1,13 @@
+{
+  "name": "spatial-gru",
+  "mode": "train_test",
+  "output_root": "../../outputs",
+  "checkpoint": null,
+  "model": "../model/spatial_gru.json",
+  "loss": "../loss/direction_pit.json",
+  "training": "../training/default.json",
+  "evaluation": "../evaluation/default.json",
+  "logging": "../logging/local.json",
+  "paths": null,
+  "plan": "../../../../data_library/configs/plan_all_preset.json"
+}

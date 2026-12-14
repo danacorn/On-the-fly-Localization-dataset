@@ -1,0 +1,9 @@
+{
+  "plan": "plan_all_preset.json",
+  "search": {
+    "strategy": "coordinate",
+    "warmup_scenes": 16,
+    "measure_scenes": 64,
+    "repeats": 2
+  }
+}

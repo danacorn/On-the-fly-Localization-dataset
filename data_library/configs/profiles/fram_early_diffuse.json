@@ -1,0 +1,14 @@
+{
+  "rir": {
+    "fram_images": [
+      256,
+      512
+    ],
+    "fram_direction_sampling": "isotropic",
+    "fram_early": "wall_anchored",
+    "fram_sampling": "early_focused",
+    "wall_jitter_samples": 0.25,
+    "late_policy": "gpu_diffuse",
+    "end_fade_ms": 5.0
+  }
+}

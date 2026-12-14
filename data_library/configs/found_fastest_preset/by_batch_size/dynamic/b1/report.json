@@ -1,0 +1,191 @@
+{
+  "version": "0.15.0",
+  "device": "cuda:0",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.14.0+cu130",
+  "mode": "dynamic",
+  "batch_size": 1,
+  "effective_optimizer_batch_size": 32,
+  "winner": {
+    "settings": {
+      "batch_size": 1,
+      "scene_microbatch_size": 1,
+      "num_workers": 4,
+      "prefetch_factor": 2,
+      "render_prefetch_batches": 1,
+      "scene_grouping": "input_order",
+      "recipe_transport": "shared_memory",
+      "rir_scatter_backend": "auto",
+      "ola_backend": "auto",
+      "trajectory_chunk": 50,
+      "path_chunk": 1024,
+      "memory_budget_mb": 14336,
+      "scene_memory_budget_mb": 22528
+    },
+    "accumulate_loader_batches": 32,
+    "scenes_per_second": 112.29524398660367,
+    "ms_per_batch": 8.90509664077399,
+    "ms_per_scene": 8.90509664077399,
+    "peak_torch_allocated_mib": 5176.51904296875,
+    "measurements": [
+      {
+        "device": "cuda:0",
+        "epoch": 0,
+        "warmup_batches": 16,
+        "startup_and_warmup_seconds": 4.054600712028332,
+        "measured_batches": 64,
+        "measured_scenes": 64,
+        "seconds": 0.5699261850095354,
+        "ms_per_batch": 8.90509664077399,
+        "scenes_per_second": 112.29524398660367,
+        "peak_torch_allocated_mib": 5176.51904296875,
+        "peak_torch_reserved_mib": 6674.0,
+        "audio_shape": [
+          1,
+          80000,
+          12
+        ],
+        "label_shapes": {
+          "doa": [
+            1,
+            25,
+            2,
+            2
+          ],
+          "vad_sources": [
+            1,
+            25,
+            2
+          ],
+          "noise_doa": [
+            1,
+            25,
+            2,
+            1
+          ],
+          "noise_vad_sources": [
+            1,
+            25,
+            1
+          ],
+          "white_snr_db": [
+            1,
+            25
+          ],
+          "directional_snr_db": [
+            1,
+            25
+          ],
+          "noise_mode": [
+            1
+          ],
+          "num_sources": [
+            1
+          ],
+          "t60_s": [
+            1
+          ],
+          "noise_exists": [
+            1,
+            1
+          ]
+        },
+        "last_batch_finite": true,
+        "last_render": {
+          "requested_scene_microbatch_size": 1,
+          "acoustic_backend": "hybrid",
+          "late_policy": "native",
+          "otf_mode": "dynamic_otf",
+          "parallel_level": 3,
+          "parallel_axes": [
+            "microphones",
+            "trajectory",
+            "sources",
+            "scenes"
+          ],
+          "effective_source_chunk_size": 2,
+          "prepared_tensor_batch": true,
+          "fixed_rir_samples": null,
+          "workspace": null,
+          "effective_grouping": "input_order",
+          "scene_memory_budget_mb": 22528,
+          "scene_render_mode": "batched",
+          "grouping": "input_order",
+          "renderer_model_reserve_mb": 0,
+          "retained_output_bytes": 0,
+          "effective_scene_memory_budget_mb": 20102.982275390626,
+          "rir_scatter_backend_requested": "auto",
+          "rir_scatter_backend_actual": "triton",
+          "ola_backend_requested": "auto",
+          "ola_backend_actual": "triton",
+          "conv_precision": "fp32",
+          "late_ola_stride": 1,
+          "early_rir_seconds": 0.1,
+          "actual_microbatch_sizes": [
+            1
+          ],
+          "input_indices_per_group": [
+            [
+              0
+            ]
+          ],
+          "memory_splits": [],
+          "workspace_retries": [],
+          "fallback_reason": null,
+          "cpu_prepared_label_count": 1,
+          "cpu_prepared_white_count": 0,
+          "recipe_transport": "prepared_tensor",
+          "render_prefetch_batches": 1,
+          "producer_stream": "cuda"
+        }
+      }
+    ]
+  },
+  "trials": [
+    {
+      "settings": {
+        "batch_size": 1,
+        "scene_microbatch_size": 1,
+        "num_workers": 4,
+        "prefetch_factor": 2,
+        "render_prefetch_batches": 1,
+        "scene_grouping": "input_order",
+        "recipe_transport": "shared_memory",
+        "rir_scatter_backend": "auto",
+        "ola_backend": "auto",
+        "trajectory_chunk": 50,
+        "path_chunk": 1024,
+        "memory_budget_mb": 14336,
+        "scene_memory_budget_mb": 22528
+      },
+      "scenes_per_second": 112.29524398660367,
+      "ms_per_scene": 8.90509664077399,
+      "peak_torch_allocated_mib": 5176.51904296875
+    },
+    {
+      "settings": {
+        "batch_size": 1,
+        "scene_microbatch_size": 1,
+        "num_workers": 2,
+        "prefetch_factor": 2,
+        "render_prefetch_batches": 1,
+        "scene_grouping": "input_order",
+        "recipe_transport": "shared_memory",
+        "rir_scatter_backend": "auto",
+        "ola_backend": "auto",
+        "trajectory_chunk": 50,
+        "path_chunk": 1024,
+        "memory_budget_mb": 14336,
+        "scene_memory_budget_mb": 22528
+      },
+      "scenes_per_second": 70.2640191803946,
+      "ms_per_scene": 14.232035281565913,
+      "peak_torch_allocated_mib": 1352.88916015625
+    }
+  ],
+  "acoustic_check": {
+    "scenes": 4,
+    "max_waveform_abs_error": 1.862645149230957e-08,
+    "labels_equal": true
+  }
+}

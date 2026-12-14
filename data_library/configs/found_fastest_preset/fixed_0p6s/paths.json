@@ -1,0 +1,9 @@
+{
+  "train": [
+    "../../../../datasets/LibriSpeech/train-clean-100",
+    "../../../../datasets/LibriSpeech/train-clean-360"
+  ],
+  "val": "../../../../datasets/LibriSpeech/dev-clean",
+  "test": "../../../../datasets/LibriSpeech/test-clean",
+  "noise": "../../../../datasets/noise"
+}
