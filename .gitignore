@@ -10,4 +10,4 @@ dist/
 /tuned/
 /outputs/
 /examples/training/outputs/
-*.mp4
+/assets/
