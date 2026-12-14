@@ -77,6 +77,8 @@ All lossless entries below pass `check_acoustics` against the single-scene `torc
 
 *Performance depends on GPU architecture, VRAM, CPU cores, storage speed, clip duration, microphone count, and $T_{60}$ range. Run `python -m data_library.autotune` to tune for your own hardware and workload.*
 
+*In fixed_0p6s mode, \(T_{60}\) is still sampled randomly, and each RIR is truncated or zero-padded to a fixed length of 0.6 seconds.*
+
 ---
 
 ## Notebooks
