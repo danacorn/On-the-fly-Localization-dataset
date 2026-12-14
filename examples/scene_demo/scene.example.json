@@ -1,0 +1,18 @@
+{
+  "plan": null,
+  "split": "train",
+  "index": 0,
+  "epoch": 0,
+  "noise_path": null,
+  "scene": {
+    "source_root": null,
+    "seed": 100,
+    "duration": 8,
+    "sources": [3],
+    "room_min": [8, 6, 3],
+    "room_max": [8, 6, 3],
+    "t60": [0.45, 0.45],
+    "directional_snr": [12, 12],
+    "rir": {"backend": "hybrid", "late_policy": "native", "memory_budget_mb": 768}
+  }
+}

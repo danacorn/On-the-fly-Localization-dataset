@@ -18,12 +18,12 @@ import torch
 
 
 def rir_config_signature(config):
-    """Acoustic identity of worker-side RIR latents; execution chunks may vary."""
+    """Identity of worker-side RIR latents. CUDA chunks and early polarity are applied in the parent."""
     if config is None:
         return None
-    execution_fields = {'memory_budget_mb', 'trajectory_chunk', 'path_chunk'}
+    parent_only = {'memory_budget_mb', 'trajectory_chunk', 'path_chunk', 'hybrid_early_negative_probability'}
     return tuple((field.name, getattr(config, field.name)) for field in fields(config)
-                 if field.name not in execution_fields)
+                 if field.name not in parent_only)
 
 
 class PreparedBatch(Sequence):

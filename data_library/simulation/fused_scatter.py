@@ -1,7 +1,7 @@
 """Optional fused fractional RIR scatter with dynamic scene shapes.
 
-Only the sinc tap count, launch tile and presence of integer emission offsets specialize. Scene count, source count,
-trajectory/path sizes, output lengths and strides are runtime values, avoiding
+The sinc tap count, launch tile, integer emissions and optional early sign mode
+specialize. Scene count, source count, trajectory/path sizes, output lengths and strides are runtime values, avoiding
 a compilation for each random room or T60. The native late path also fuses
 image geometry and decay into the scatter. CPU and unsupported tensor types
 use the explicit Torch backend through resolve_scatter_backend.
@@ -48,9 +48,12 @@ if triton is not None:
     _jit_options = {}
     if 'do_not_specialize_on_alignment' in signature(triton.jit).parameters:
         _shape_args = ['STRIDE_B', 'STRIDE_K', 'STRIDE_S', 'STRIDE_M', 'K', 'S', 'M', 'P']
+        _early_args = [*_shape_args, 'FIRST_KNOT', 'FIRST_IMAGE', 'DIRECT_IMAGE', 'NEGATIVE_MAX']
         _jit_options = {
-            'do_not_specialize': _shape_args,
-            'do_not_specialize_on_alignment': ['RIR', 'DELAYS', 'AMPLITUDES', 'LENGTHS', 'EMISSION', *_shape_args],
+            'do_not_specialize': _early_args,
+            'do_not_specialize_on_alignment': [
+                'RIR', 'DELAYS', 'AMPLITUDES', 'LENGTHS', 'EMISSION', 'SOURCE_KEYS', 'IMAGE_KEYS', *_early_args,
+            ],
         }
 
     @triton.jit
@@ -72,11 +75,11 @@ if triton is not None:
         tl.atomic_add(RIR + base[:, None] + indices, value, mask=valid, sem='relaxed')
 
     @triton.jit(**_jit_options)
-    def _fractional_scatter(RIR, DELAYS, AMPLITUDES, LENGTHS, EMISSION,
+    def _fractional_scatter(RIR, DELAYS, AMPLITUDES, LENGTHS, EMISSION, SOURCE_KEYS, IMAGE_KEYS,
                             STRIDE_B, STRIDE_K, STRIDE_S, STRIDE_M,
-                            K, S, M, P,
+                            K, S, M, P, FIRST_KNOT, FIRST_IMAGE, DIRECT_IMAGE, NEGATIVE_MAX,
                             TAPS: tl.constexpr, TAP_BLOCK: tl.constexpr,
-                            BLOCK: tl.constexpr, HAS_EMISSION: tl.constexpr):
+                            BLOCK: tl.constexpr, HAS_EMISSION: tl.constexpr, EARLY_POLARITY: tl.constexpr):
         scene = tl.program_id(1)
         flat = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)
         path_valid = flat < K*S*M*P
@@ -91,6 +94,19 @@ if triton is not None:
         knot = row // (S*M)
         source = (row // M) % S
         mic = row % M
+        if EARLY_POLARITY:
+            image = FIRST_IMAGE + flat % P
+            key = tl.load(SOURCE_KEYS + scene*S + source, path_valid, 0).to(tl.uint32)
+            image_key = tl.load(IMAGE_KEYS + image, path_valid, 0).to(tl.uint32)
+            counter = (key ^ image_key ^ ((FIRST_KNOT + knot).to(tl.uint32) * 0x85EBCA77)
+                       ^ (mic.to(tl.uint32) * 0x27D4EB2F))
+            # Match early_negative_mask. Compute one sign per arrival before tap expansion.
+            counter = (counter ^ (counter >> 16)) * 0x7FEB352D
+            counter = (counter ^ (counter >> 15)) * 0x846CA68B
+            counter = counter ^ (counter >> 16)
+            flip = (image != DIRECT_IMAGE) & (counter <= NEGATIVE_MAX.to(tl.uint32))
+            sign_bit = flip.to(tl.uint32) << 31
+            amp = (amp.to(tl.uint32, bitcast=True) ^ sign_bit).to(tl.float32, bitcast=True)
         base = (scene.to(tl.int64)*STRIDE_B + knot.to(tl.int64)*STRIDE_K
                 + source*STRIDE_S + mic*STRIDE_M)
         _scatter_sinc(RIR, base, delay, amp, tl.load(LENGTHS + scene),
@@ -138,7 +154,7 @@ if triton is not None:
         _scatter_sinc(RIR, base, delay*SAMPLE_RATE, amplitude, tl.load(LENGTHS + scene),
                       path_valid, tl.full((BLOCK,), 0, tl.int64), TAPS, TAP_BLOCK)
 
-def triton_add_paths_batch(rir,delays,amplitudes,taps,lengths,emission_samples=None):
+def triton_add_paths_batch(rir, delays, amplitudes, taps, lengths, emission_samples=None, *, early_polarity=None):
     """Scatter normalized sinc paths, optionally at shared integer emissions[P].
 
     RIR construction passes no emission offsets. Samplewise direct rendering
@@ -160,11 +176,17 @@ def triton_add_paths_batch(rir,delays,amplitudes,taps,lengths,emission_samples=N
         if not torch.is_tensor(emission_samples) or emission_samples.shape!=(p,) or emission_samples.dtype not in (torch.int32,torch.int64):
             raise ValueError('emission_samples must be an integer tensor with one value per path')
         emission_samples=emission_samples.to(device=rir.device,dtype=torch.int64).contiguous()
-    emission=lengths if emission_samples is None else emission_samples
-    block=128
-    _fractional_scatter[(triton.cdiv(k*s*m*p,block),b)](rir,delays,amplitudes,lengths,emission,
-        *rir.stride()[:4],k,s,m,p,taps,triton.next_power_of_2(taps),block,emission_samples is not None,num_warps=4,
-        enable_fp_fusion=False)
+    emission = lengths if emission_samples is None else emission_samples
+    source_keys, image_keys, first_knot, first_image, direct_image, negative_max = (
+        (lengths, lengths, 0, 0, 0, 0) if early_polarity is None else early_polarity
+    )
+    block = 128
+    _fractional_scatter[(triton.cdiv(k*s*m*p, block), b)](
+        rir, delays, amplitudes, lengths, emission, source_keys, image_keys,
+        *rir.stride()[:4], k, s, m, p, first_knot, first_image, direct_image, negative_max,
+        taps, triton.next_power_of_2(taps), block, emission_samples is not None, early_polarity is not None,
+        num_warps=4, enable_fp_fusion=False,
+    )
 
 
 def triton_add_late_paths_batch(rir, source, mics, virtual, amplitude, nominal, rates,

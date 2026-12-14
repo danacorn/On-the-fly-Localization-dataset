@@ -45,6 +45,18 @@ if __name__ == "__main__":
 
 ---
 
+## Browser demos
+
+**Scene Explorer** lets you listen to moving scenes and solo individual speakers. **RIR Lab** lets you see and hear changes to impulse responses as you adjust the room, then save settings for reuse.
+
+| Scene Explorer | RIR Lab |
+| --- | --- |
+| [![Scene Explorer showing moving speakers, trajectories and DOA/VAD](examples/scene_demo/assets/scene-explorer.png)](examples/scene_demo/assets/scene-explorer.png) | [![RIR Lab showing the room plan and live reference-microphone impulse response](examples/scene_demo/assets/rir-lab.png)](examples/scene_demo/assets/rir-lab.png) |
+
+Run `python -m examples.scene_demo.serve` from the repository root. [Setup and usage](examples/scene_demo/README.md)
+
+---
+
 ## Documentation & Guides
 
 | Guide | What You Will Find |

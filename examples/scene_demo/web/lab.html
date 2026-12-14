@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIR Lab · Spatial Audio Scene Explorer</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/lab.css?v=2">
+</head>
+<body class="lab-page">
+  <main class="lab">
+    <header class="hero lab-hero">
+      <div>
+        <p class="project"><span></span> ON-THE-FLY LOCALIZATION DATASET</p>
+        <h1>RIR Lab</h1>
+        <p class="subtitle">Move a source, inspect the room response, and listen through an array microphone.</p>
+      </div>
+      <nav class="header-links" aria-label="Demos"><a class="github" href="/">Scene Explorer <span aria-hidden="true">↗</span></a></nav>
+    </header>
+
+    <div class="lab-workspace">
+      <div class="lab-main">
+        <section class="panel lab-panel room-panel" aria-labelledby="room-title">
+          <div class="panel-heading">
+            <div><h2 id="room-title">Room plan</h2><p id="placement-hint">Drag the source or array. Click the floor to place the source.</p></div>
+            <div class="switches" role="group" aria-label="Room editing mode">
+              <button type="button" data-edit="place" aria-pressed="true">Place</button>
+              <button type="button" data-edit="source" aria-pressed="false">Draw source</button>
+              <button type="button" data-edit="array" aria-pressed="false">Draw array</button>
+            </div>
+          </div>
+          <div class="room-editor">
+            <canvas id="floor" class="floor" role="img" aria-label="Top-down room plan with draggable source and microphone array"></canvas>
+            <div class="room-controls">
+              <div class="positions">
+                <div class="position-group">
+                  <div class="position-label source-key">Source <span>m</span></div>
+                  <label class="field"><span>X</span><input type="number" step="0.01" id="source-x" value="5.8"></label>
+                  <label class="field"><span>Y</span><input type="number" step="0.01" id="source-y" value="4.3"></label>
+                  <label class="field"><span>Z</span><input type="number" step="0.01" id="source-z" value="1.60"></label>
+                </div>
+                <div class="position-group">
+                  <div class="position-label array-key">Array <span>m</span></div>
+                  <label class="field"><span>X</span><input type="number" step="0.01" id="array-x" value="3.6"></label>
+                  <label class="field"><span>Y</span><input type="number" step="0.01" id="array-y" value="2.7"></label>
+                  <label class="field"><span>Z</span><input type="number" step="0.01" id="array-z" value="1.35"></label>
+                </div>
+              </div>
+              <div class="playhead">
+                <label for="playhead">Pose time</label><input type="range" id="playhead" min="0" max="5" step="0.01" value="0">
+                <output id="pose-time" for="playhead">0.00 s</output>
+              </div>
+              <details class="lab-details" id="motion-settings">
+                <summary>Motion &amp; waypoints</summary>
+                <div class="control-grid motion-grid">
+                  <label class="field"><span>Duration (s)</span><input id="duration" type="number" min="0.25" max="12" step="0.05" value="5"></label>
+                  <label class="field"><span>RIR knots / s</span><input id="knot-rate" type="number" min="1" max="20" step="1" value="10"></label>
+                  <label class="field"><span>Source speed (m/s)</span><input id="source-speed" type="number" min="0" max="10" step="0.05" value="1.35"></label>
+                  <label class="field"><span>Array speed (m/s)</span><input id="array-speed" type="number" min="0" max="10" step="0.05" value="0.40"></label>
+                  <label class="field"><span>Yaw rate (°/s)</span><input id="yaw-rate" type="number" min="-360" max="360" step="1" value="20"></label>
+                  <label class="field"><span>Motion seed</span><input id="path-seed" type="number" min="0" max="4294967295" step="1" value="611"></label>
+                </div>
+                <div class="path-actions">
+                  <button type="button" id="random-paths">Random paths</button>
+                  <button type="button" id="clear-source">Clear source path</button>
+                  <button type="button" id="clear-array">Clear array path</button>
+                </div>
+                <label class="field"><span>Waypoints in metres · JSON with source and array XYZ lists</span>
+                  <textarea rows="3" id="paths-json" spellcheck="false"></textarea>
+                </label>
+                <button type="button" id="apply-paths">Apply waypoints</button>
+              </details>
+            </div>
+          </div>
+        </section>
+        <section class="panel lab-panel plot-panel impulse-panel">
+          <div class="panel-heading">
+            <div><h2>Reference-mic RIR</h2><p id="rir-facts">Waiting for the renderer</p></div>
+            <label class="field compact"><span>View</span>
+              <select id="rir-view"><option value="early">First 50 ms</option><option value="full">Full impulse</option><option value="levels">Reflection peaks (dB)</option><option value="decay">Energy decay</option></select>
+            </label>
+          </div>
+          <canvas class="plot" id="rir-plot" role="img" aria-label="Impulse response or Schroeder energy decay"></canvas>
+          <div class="live-geometry">
+            <div><span>Geometric direction</span><strong id="live-direction">—</strong></div>
+            <div><span>Direct arrival</span><strong id="live-arrival">—</strong></div>
+          </div>
+        </section>
+      </div>
+      <section class="panel lab-panel parameters" aria-labelledby="room-params">
+        <div class="panel-heading">
+          <div><h2 id="room-params">Acoustic setup</h2><p id="compute">Connecting to the renderer…</p></div>
+        </div>
+        <div class="control-grid triple">
+          <label class="field"><span>Room X (m)</span><input type="number" id="room-x" min="0.7" max="40" step="0.1" value="8"></label>
+          <label class="field"><span>Room Y (m)</span><input type="number" id="room-y" min="0.7" max="40" step="0.1" value="6"></label>
+          <label class="field"><span>Room Z (m)</span><input type="number" id="room-z" min="0.7" max="40" step="0.1" value="3"></label>
+        </div>
+        <div class="control-grid">
+          <label class="field"><span>Microphone array</span>
+            <select id="array-type"><option value="benchmark2">Benchmark2 · 12 mics</option><option value="ring">Circular · 8 mics</option><option value="linear">Linear · 4 mics</option><option value="custom">Custom coordinates</option></select>
+          </label>
+          <label class="field"><span>Initial yaw (°)</span><input type="number" id="yaw" step="1" value="25"></label>
+          <label class="field"><span>Reference microphone</span><select id="reference"></select></label>
+          <label class="field"><span>GCC comparison mic</span><select id="comparison"></select></label>
+        </div>
+        <details class="lab-details">
+          <summary>Array geometry &amp; orientation</summary>
+          <div class="control-grid">
+            <label class="field"><span>Roll (°)</span><input type="number" id="roll" step="1" value="0"></label>
+            <label class="field"><span>Pitch (°)</span><input type="number" id="pitch" step="1" value="0"></label>
+          </div>
+          <label class="field"><span>Array-local [x, y, z] in metres</span><textarea rows="4" id="mic-json" spellcheck="false"></textarea></label>
+          <button type="button" id="apply-mics">Apply microphone coordinates</button>
+        </details>
+        <div class="control-grid">
+          <label class="field"><span>RIR preset</span><select id="preset"></select></label>
+          <label class="field"><span>T60 (s)</span><input type="number" id="t60" min="0" max="3" step="0.01" value="0.48"></label>
+          <label class="field"><span>Early image order</span><input type="number" id="early-order" min="0" max="8" step="1" value="2"></label>
+          <label class="field"><span>Hybrid late paths</span><input type="number" id="late-paths" min="0" step="1" value="1024"></label>
+          <label class="field"><span>RIR horizon (s)</span><input type="number" id="fixed-seconds" min="0" max="3" step="0.05" value="0"><small>0 uses natural length</small></label>
+          <div class="field"><label for="seed">RIR seed</label>
+            <div class="seed-control"><input type="number" id="seed" min="0" max="4294967295" step="1" value="347"><button type="button" id="reroll" aria-label="Resample RIR seed" title="Resample RIR seed">↻</button></div>
+          </div>
+        </div>
+        <details class="lab-details">
+          <summary>Jitter &amp; RIR parameters</summary>
+          <div class="control-grid">
+            <label class="field"><span>Direct jitter scale</span><input id="direct-jitter" type="number" min="0" step="0.1"></label>
+            <label class="field"><span>Early jitter scale</span><input id="early-jitter" type="number" min="0" step="0.1"></label>
+            <label class="field"><span>Common jitter (samples)</span><input id="common-jitter" type="number" min="0" step="0.01"></label>
+            <label class="field"><span>Wall jitter (samples)</span><input id="wall-jitter" type="number" min="0" step="0.1"></label>
+            <label class="field"><span>Hybrid early negative probability</span><input id="early-negative" type="number" min="0" max="1" step="0.01" value="0"></label>
+          </div>
+          <label class="field"><span>Wall absorption weights · x−, x+, y−, y+, z−, z+</span>
+            <input type="text" value="1, 1, 1, 1, 1, 1" id="walls">
+          </label>
+          <label class="field"><span>RIRConfig JSON</span><textarea rows="6" id="rir-json" spellcheck="false"></textarea></label>
+          <button type="button" id="apply-rir">Apply RIR JSON</button>
+        </details>
+        <div class="settings-actions">
+          <button type="button" id="save-settings">Save settings</button>
+          <label class="file-button">Load settings<input id="load-settings" type="file" accept=".json,application/json"></label>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel lab-panel listening" aria-labelledby="listen-title">
+      <div class="panel-heading">
+        <div><h2 id="listen-title">Listen through the reference mic</h2><p id="clip-note">Demo speech · LibriSpeech</p></div>
+        <label class="file-button">Choose audio<input id="speech-file" type="file" accept=".wav,.flac,.ogg,audio/wav,audio/flac,audio/ogg"></label>
+      </div>
+      <div class="listen-controls">
+        <button type="button" class="primary" id="play-pose">Play at cursor</button>
+        <button type="button" id="play-motion">Play full motion</button>
+        <label class="check"><input type="checkbox" id="compare"> Compare FP32 / FP16</label>
+        <label class="field compact"><span>OLA window</span><select id="window"><option value="hann">Hann</option><option value="linear">Linear</option></select></label>
+        <label class="field compact"><span>Late stride</span><input id="late-stride" type="number" min="1" max="12" step="1" value="1"></label>
+      </div>
+      <div class="listen-audio" id="listen-audio" hidden>
+        <label class="field"><span>Monitor</span><select id="monitor"><option value="fp32">Wet · FP32</option><option value="dry">Dry speech</option><option value="fp16">Wet · FP16</option></select></label>
+        <audio id="audio" controls preload="auto" aria-label="Reference microphone audio"></audio>
+        <p id="comparison-stats"></p>
+      </div>
+      <p class="lab-status" id="action-status" role="status" hidden></p>
+    </section>
+
+    <div class="lab-analysis">
+      <section class="panel lab-panel plot-panel">
+        <div class="panel-heading">
+          <div><h2>SRP-PHAT</h2><p id="srp-estimate">Azimuth and elevation in the array frame</p></div>
+          <label class="field compact"><span>Signal</span><select id="diagnostic-mode"><option value="impulse">RIR impulse</option><option value="speech" disabled>Rendered speech</option></select></label>
+        </div>
+        <canvas class="plot" id="srp-plot" role="img" aria-label="Spatial response power by azimuth and elevation"></canvas>
+        <div class="plot-footer">
+          <label class="field compact"><span>Low (Hz)</span><input id="band-low" type="number" min="0" max="7999" step="50" value="250"></label>
+          <label class="field compact"><span>High (Hz)</span><input id="band-high" type="number" min="1" max="8000" step="50" value="5500"></label>
+          <div class="legend"><span class="truth-key">Geometry</span><span class="source-key">Scan peak</span><span id="fp16-legend" class="fp16-key" hidden>FP16 peak</span></div>
+        </div>
+      </section>
+      <section class="panel lab-panel plot-panel">
+        <div class="panel-heading">
+          <div><h2>GCC-PHAT</h2><p id="gcc-estimate">Pair lag and array direction estimate</p></div>
+        </div>
+        <canvas class="plot" id="gcc-plot" role="img" aria-label="Correlation across time delays for the selected microphones"></canvas>
+        <div class="legend"><span class="truth-key">Geometric lag</span><span class="source-key">Pair correlation</span></div>
+      </section>
+      <section class="panel lab-panel diagnostic-notes" aria-labelledby="readout-title">
+        <div class="panel-heading"><div><h2 id="readout-title">Readout</h2><p id="preview-state" role="status">Preparing preview…</p></div></div>
+        <dl id="readout">
+          <dt>Geometric direction</dt><dd id="truth-value">—</dd>
+          <dt>Direct arrival at reference mic</dt><dd id="arrival-value">—</dd>
+          <dt>SRP angular error</dt><dd id="error-value">—</dd>
+          <dt>GCC least-squares direction</dt><dd id="gcc-value">—</dd>
+          <dt>FP16 SRP peak shift</dt><dd id="shift-value">—</dd>
+        </dl>
+        <p>The SRP scan uses a 5° far-field grid. The RIR impulse uses all microphone responses. During motion playback, speech estimates use frames around the selected pose.</p>
+      </section>
+    </div>
+    <p class="credits" id="lab-credits">Demo voice read by Christie Nowak via LibriVox. <a href="https://www.openslr.org/12/">LibriSpeech dev-clean © 2014 Vassil Panayotov</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Playback applies convolution and monitoring gain.</p>
+  </main>
+  <script src="/lab_charts.js?v=2"></script>
+  <script src="/lab.js"></script>
+</body>
+</html>

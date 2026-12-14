@@ -13,6 +13,7 @@ import numpy as np
 import torch
 
 from .acoustics import RIRConfig, _hybrid_arrivals, jitter_recommendation, reflection_coefficients
+from .early_polarity import early_image_keys, early_negative_mask, early_source_keys
 from .fused_scatter import resolve_scatter_backend, triton_add_paths_batch, triton_add_late_paths_batch
 
 
@@ -273,6 +274,9 @@ def generate_rirs_batch(source_positions, mic_positions, room_sizes, t60, seeds,
     else:
         length = fixed_length
         lengths_np = np.minimum(lengths_np, fixed_length)
+    order = 0 if cfg.direct_only or not np.any(t60_np > 0) else cfg.early_order
+    images = [v for v in product(range(-order, order + 1), repeat=3) if sum(abs(q) for q in v) <= order]
+    negative_count = int(cfg.hybrid_early_negative_probability * (1 << 32)) if order else 0
     output_bytes = b * k * s * m * length * 4
     budget = int(cfg.memory_budget_mb * 1024**2)
     if output_bytes >= budget * .9:
@@ -283,12 +287,15 @@ def generate_rirs_batch(source_positions, mic_positions, room_sizes, t60, seeds,
     path_counts = [cfg.late_path_count(t) for t in t60_np]
     padded_paths = max(path_counts)
     late_latent_bytes = 0 if cfg.direct_only or not np.any(tail_seconds > 0) else b*s*padded_paths*5*4
-    resident_bytes = output_bytes + geometry_bytes + late_latent_bytes
+    polarity_bytes = 8 * (b*s + len(images)) if negative_count and resolved_scatter == 'triton' else 0
+    resident_bytes = output_bytes + geometry_bytes + late_latent_bytes + polarity_bytes
     if resident_bytes >= budget * .95:
         raise MemoryError(f'Batched RIR output and latent geometry require {resident_bytes / 1024**2:.1f}MiB; budget={cfg.memory_budget_mb:g}MiB. Reduce scene/source microbatch or increase memory budget.')
     # Fused scatter keeps tap kernels/indices in GPU registers and writes the
     # output directly. Geometry/delay/gain temporaries still consume workspace.
     workspace_pair_path = 80 if resolved_scatter == 'triton' else cfg.fractional_taps * 32 + 64
+    if negative_count and resolved_scatter == 'torch':
+        workspace_pair_path += 16
     remaining = budget - resident_bytes
     chunk_k = min(k, cfg.trajectory_chunk)
     if b * chunk_k * s * m * workspace_pair_path > remaining:
@@ -305,7 +312,20 @@ def generate_rirs_batch(source_positions, mic_positions, room_sizes, t60, seeds,
         if out.layout != torch.strided or not out.is_contiguous() or out.requires_grad:
             raise ValueError('out must be contiguous, strided and not require gradients')
         output = out.zero_()
-    lengths = torch.as_tensor(lengths_np, device=device)
+    source_keys_cuda = image_keys_cuda = None
+    lengths_host = lengths_np
+    if negative_count:
+        source_keys = early_source_keys(seed_np, offsets, s)
+        image_keys = early_image_keys(images)
+        direct_path = images.index((0, 0, 0))
+        if resolved_scatter == 'triton':
+            # Pack the small sign keys into the existing lengths transfer.
+            lengths_host = np.concatenate((lengths_np, source_keys.ravel(), image_keys))
+    metadata = torch.as_tensor(lengths_host, device=device)
+    lengths = metadata[:b]
+    if negative_count and resolved_scatter == 'triton':
+        source_keys_cuda = metadata[b:b+b*s]
+        image_keys_cuda = metadata[b+b*s:]
     diff, common = _jitter_batch(src, mic, seed_np, cfg, counts, offsets, totals,
                                mic_positions_host=mic_np,prepared_host=prepared_host)
     # Most configurations can prove nonnegative direct TOA from a host-side
@@ -324,8 +344,6 @@ def generate_rirs_batch(source_positions, mic_positions, room_sizes, t60, seeds,
     for i in range(b if prepared_host is None else 0):
         beta_np[i], room_constants[i] = reflection_coefficients(rooms_np[i], float(t60_np[i]), weights_np[i], cfg.c)
     beta = torch.as_tensor(beta_np, device=device)
-    order = 0 if cfg.direct_only or not np.any(t60_np > 0) else cfg.early_order
-    images = [v for v in product(range(-order, order + 1), repeat=3) if sum(abs(q) for q in v) <= order]
     image_np = np.asarray(images, np.int64)
     counts_np = np.asarray([[item for q in n for item in (abs(q)//2 + int(q < 0 and q % 2 != 0), abs(q)//2 + int(q > 0 and q % 2 != 0))] for n in images])
     image_indices = torch.as_tensor(image_np, device=device)
@@ -347,6 +365,17 @@ def generate_rirs_batch(source_positions, mic_positions, room_sizes, t60, seeds,
             gain = gains[:, None, None, None, pc] / (4 * math.pi * d)
             gain *= active[:, None, :, None, None]
             delay = d * cfg.fs / cfg.c + common[..., None] + diff[:, kc, :, :, None] * jitter_factors[pc]
+            if negative_count:
+                if source_keys_cuda is not None:
+                    triton_add_paths_batch(
+                        output[:, kc], delay, gain, cfg.fractional_taps, lengths,
+                        early_polarity=(source_keys_cuda, image_keys_cuda, ki, pi, direct_path, negative_count - 1),
+                    )
+                    continue
+                flip = early_negative_mask(source_keys, image_keys[pc], ki, d.shape[1], m, negative_count)
+                if pi <= direct_path < pc.stop:
+                    flip[..., direct_path-pi] = False
+                gain = torch.where(torch.as_tensor(flip, device=device), -gain, gain)
             add_paths(output[:, kc], delay, gain, cfg.fractional_taps, lengths)
     late_active = (tail_seconds > 0) & (counts > 0)
     if cfg.late_paths == 0 or not np.any(late_active):

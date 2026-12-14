@@ -180,6 +180,7 @@ Inspect the bound for your plan with `jitter_recommendation(plan.mic_positions.c
 | Field in `rir` | Values and effect |
 | --- | --- |
 | `hybrid_early_coverage` | `order` enumerates wall images up to `early_order`. `to_handoff` uses any reachable wall image that can contribute before the diffuse transition, including the overlap window, and requires Hybrid with a diffuse policy. |
+| `hybrid_early_negative_probability` | Probability in `[0,1]` of flipping the pressure gain of a Hybrid wall reflection. Defaults to `0.0`. The scene seed, source, absolute RIR knot, microphone and shoebox image select the sign. Direct sound and the native late sampler retain their existing signs. With a diffuse late policy, the early reflections still feed the usual late-field calibration. |
 | `early_order` | Integer 0–8 for Hybrid's order-limited early reflections. A value of 0 retains the direct path and leaves late paths to the configured late policy. |
 | `late_paths` | Integer ≥0, the Hybrid native late-path count or the upper/reference count when density varies. Increasing it changes reflection density and cost. The tail's energy is normalized. |
 | `hybrid_late_paths_min` | `null` for a fixed count or an integer from 0 to `late_paths` for an inclusive uniform path-count draw. |

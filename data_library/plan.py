@@ -172,7 +172,8 @@ class DataPlan:
         rir_settings = self._data['rir']
         if isinstance(rir_settings, dict):
             # Preserve serialized acoustic identity for existing archives.
-            for optional in ('hybrid_late_gaussian_fraction', 'hybrid_late_paths_reference_t60'):
+            for optional in ('hybrid_early_negative_probability', 'hybrid_late_gaussian_fraction',
+                             'hybrid_late_paths_reference_t60'):
                 if optional not in rir_settings:
                     acoustic_fields.pop(optional)
             for name in acoustic_fields.keys() - LEGACY_ACOUSTIC_FIELDS:

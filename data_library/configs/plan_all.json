@@ -73,6 +73,7 @@
     "direct_only": false,
     "early_order": 2,
     "hybrid_early_coverage": "order",
+    "hybrid_early_negative_probability": 0.0,
     "late_paths": 1024,
     "tail_db": 80.0,
     "fractional_taps": 9,

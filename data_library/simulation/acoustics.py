@@ -1,8 +1,8 @@
 """Torch moving-room acoustics with bounded memory and explicit approximations.
 
 ``hybrid`` combines low-order shoebox images and a signed random-image late
-field. The same random images follow a source for the entire trajectory: a new
-RIR knot never draws an unrelated room. This is an augmentation simulator, not
+field. The same random late images follow a source for the entire trajectory.
+Early wall reflection signs can optionally vary by knot. This is an augmentation simulator, not
 a wave-equation model of microphone enclosures. All distances are metres, time
 is seconds, and tensors are float32 unless convolution inputs are float64.
 """
@@ -14,6 +14,8 @@ import math
 from threading import Lock
 import numpy as np
 import torch
+
+from .early_polarity import early_image_keys, early_negative_mask, early_source_keys
 
 
 _GPURIR_LOCK = Lock()
@@ -67,6 +69,7 @@ class RIRConfig:
     fram_energy_reference_images: int | None = 3072
     wall_jitter_samples: float = 0.0
     hybrid_early_coverage: str = "order"
+    hybrid_early_negative_probability: float = 0.0
     hybrid_late_paths_min: int | None = None
     hybrid_late_sampling: str = "stratified"
     late_policy: str = "native"
@@ -125,6 +128,10 @@ class RIRConfig:
             raise ValueError("fram_a and fram_b must be finite and ordered")
         if not 0 <= self.fram_negative_probability <= 1:
             raise ValueError("fram_negative_probability must be in [0,1]")
+        if not 0 <= self.hybrid_early_negative_probability <= 1:
+            raise ValueError("hybrid_early_negative_probability must be in [0,1]")
+        if self.hybrid_early_negative_probability and self.backend != "hybrid":
+            raise ValueError("hybrid_early_negative_probability requires the Hybrid backend")
         if self.fram_gain_budget_db is not None and not (math.isfinite(self.fram_gain_budget_db) and self.fram_gain_budget_db >= 0):
             raise ValueError("fram_gain_budget_db must be null or finite and nonnegative")
         if not isinstance(self.fram_images, (tuple, list)) or len(self.fram_images) != 2 or not all(type(x) is int for x in self.fram_images) or not 1 <= self.fram_images[0] <= self.fram_images[1]:
@@ -299,8 +306,10 @@ def _walls_to_handoff(output, src, mic, room, beta, cfg, seed, source_offset, to
               * cfg.fs / (4 * math.pi * cfg.jitter_frequency_hz))
     radius = (prefix_samples + cfg.fractional_taps // 2 + 2 + jitter) * cfg.c / cfg.fs
     cells = _reachable_images(room.tolist(), radius)
+    negative_count = int(cfg.hybrid_early_negative_probability * (1 << 32))
+    source_keys = early_source_keys([seed], [source_offset], s) if negative_count else None
     bytes_left = int(cfg.memory_budget_mb * 1024**2) - output.numel() * output.element_size()
-    unit = s * m * (cfg.fractional_taps * 40 + 160)
+    unit = s * m * (cfg.fractional_taps * 40 + 160 + (16 if negative_count else 0))
     if unit > bytes_left:
         raise MemoryError("Memory budget cannot hold one hybrid early image workspace")
     knot_chunk = min(k, cfg.trajectory_chunk, bytes_left // unit)
@@ -308,6 +317,7 @@ def _walls_to_handoff(output, src, mic, room, beta, cfg, seed, source_offset, to
 
     while paths := list(islice(cells, path_chunk)):
         indices = np.asarray(paths, dtype=np.int64)
+        image_keys = early_image_keys(indices) if negative_count else None
         # Both gain counts and signed wall jitter use the same axis order and
         # random identity as the scalar, fixed-order shoebox renderer.
         pairs, odd = np.abs(indices) // 2, indices % 2
@@ -339,7 +349,11 @@ def _walls_to_handoff(output, src, mic, room, beta, cfg, seed, source_offset, to
                 delays += cfg.wall_jitter_samples * offset[:, :, None]
                 lower = direct_delay[sl, ..., None] + .1 * ((d - distance[sl, ..., None]) * cfg.fs / cfg.c).clamp_min(0)
                 delays = torch.maximum(delays, lower)
-            _add_paths(output[sl], delays, gains / (4 * math.pi * d), cfg.fractional_taps)
+            gain = gains / (4 * math.pi * d)
+            if negative_count:
+                flip = early_negative_mask(source_keys, image_keys, start, len(d), m, negative_count)[0]
+                gain = torch.where(torch.as_tensor(flip, device=src.device), -gain, gain)
+            _add_paths(output[sl], delays, gain, cfg.fractional_taps)
 
 
 @torch.no_grad()
@@ -435,8 +449,12 @@ def generate_rirs(source_positions, mic_positions, room_size, t60, seed,
         early_order = int(tail_seconds > 0 and cfg.fram_early == "wall_anchored")
     earliest_wall = None
     ns = [v for v in product(range(-early_order, early_order+1), repeat=3) if sum(abs(x) for x in v) <= early_order]
+    negative_count = int(cfg.hybrid_early_negative_probability * (1 << 32)) if early_order else 0
+    if negative_count:
+        source_keys = early_source_keys([seed], [source_offset], s)
+        image_keys = early_image_keys(ns)
     # Process each image separately: deterministic addition order on CPU/CUDA.
-    for n in ns:
+    for path, n in enumerate(ns):
         nv = torch.tensor(n, device=device)
         image = 2 * room * torch.div(nv+1, 2, rounding_mode="floor") + src * torch.where(nv % 2 == 0, 1, -1)
         d = torch.linalg.vector_norm(image[:, :, None] - mic[:, None], dim=-1)
@@ -444,6 +462,9 @@ def generate_rirs(source_positions, mic_positions, room_size, t60, seed,
         for q in n:
             counts.extend([abs(q)//2 + int(q < 0 and q % 2 != 0), abs(q)//2 + int(q > 0 and q % 2 != 0)])
         gain = torch.prod(beta ** torch.tensor(counts, device=device)) / (4 * math.pi * d)
+        if negative_count and n != (0, 0, 0):
+            flip = early_negative_mask(source_keys, image_keys[path:path+1], 0, k, m, negative_count)[0, ..., 0]
+            gain = torch.where(torch.as_tensor(flip, device=device), -gain, gain)
         factor = cfg.direct_jitter_fraction if n == (0, 0, 0) else cfg.early_jitter_fraction
         delay = d * cfg.fs / cfg.c + common + factor * diff
         if n != (0,0,0) and (cfg.wall_jitter_samples > 0 or cfg.backend == "fram"):
