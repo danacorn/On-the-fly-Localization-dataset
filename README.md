@@ -51,7 +51,7 @@ if __name__ == "__main__":
 
 | Scene Explorer | RIR Lab |
 | --- | --- |
-| [![Scene Explorer showing moving speakers, trajectories and DOA/VAD](examples/scene_demo/assets/scene-explorer.png)](examples/scene_demo/assets/scene-explorer.png) | [![RIR Lab showing the room plan and live reference-microphone impulse response](examples/scene_demo/assets/rir-lab.png)](examples/scene_demo/assets/rir-lab.png) |
+| [![Scene Explorer showing moving speakers, trajectories and DOA/VAD](assets/scene-explorer-demo.gif)](assets/scene-explorer-demo.gif) | [![RIR Lab showing the room plan and live reference-microphone impulse response](assets/rir-lab-srp-gcc-demo_2.gif)](assets/rir-lab-srp-gcc-demo_2.gif) |
 
 Run `python -m examples.scene_demo.serve` from the repository root. [Setup and usage](examples/scene_demo/README.md)
 
