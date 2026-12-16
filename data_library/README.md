@@ -13,4 +13,6 @@ if __name__ == "__main__":
         audio, labels = next(iter(batches))
 ```
 
+The loader stops workers and clears rendering buffers after each pass by default. Choose `loader.render.worker_start_method` for your platform. Use `fork` (the Linux-oriented default), `spawn` on Windows or macOS, or `forkserver` on supported systems. Prefer `spawn` or `forkserver` if other threads or CUDA are already active in the parent.
+
 The full template exposes every inline field. The reference explains those fields, the renderer presets, output shapes and GPU tuning. [Full template](configs/plan_all.json) · [Configuration reference](configs/README.md)

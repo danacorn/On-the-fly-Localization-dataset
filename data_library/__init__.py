@@ -14,7 +14,7 @@ from .simulation.prepared_batch import PreparedBatch, pack_prepared_batch
 from .simulation.storage import SavedDataset, export_legacy, generate_saved
 from .simulation.trajectory import resample_geometry, segment_labels
 
-__version__ = '0.15.1'
+__version__ = '0.15.2'
 
 __all__ = [
     'DataPaths', 'DataPlan', 'tune_loader', 'RIRConfig', 'DatasetConfig', 'MovingDataset', 'SavedDataset', 'TrustedLegacyDataset',

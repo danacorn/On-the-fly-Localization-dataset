@@ -1,10 +1,13 @@
+import gc
 import json
+import multiprocessing as mp
+import threading
 from pathlib import Path
 
 import pytest
 import numpy as np
 
-from data_library import DataPaths, DataPlan, DatasetConfig, RIRConfig
+from data_library import DataPaths, DataPlan, DatasetConfig, RIRConfig, build_loaders, generate_saved
 from data_library.autotune import TuningResult, request_plan, search_space, write_result
 from examples.training.configuration import ROOT, apply_plan_options, load_data_plan, load_run
 
@@ -111,6 +114,9 @@ def test_plan_controls_survive_tuning_export_and_training(tmp_path):
     write_result(tmp_path / 'tuned', result)
     run = load_run(ROOT / 'configs/runs/simple_test.json')
     selected = load_data_plan(run, plan_file=tmp_path / 'tuned/plan.json')
+    assert selected.loader_settings('train')['persistent_workers'] is False
+    assert selected.loader_settings('train')['persistent_render_cache'] is False
+    assert selected.config('train').worker_start_method == 'fork'
     resolved = apply_plan_options(run, selected)
     assert resolved['training']['accumulate_loader_batches'] == 3
     assert resolved['evaluation']['datasets'] == ['simulated', 'locata']
@@ -128,3 +134,124 @@ def test_plan_controls_survive_tuning_export_and_training(tmp_path):
 def test_invalid_plan_example_options(settings):
     with pytest.raises(ValueError):
         DataPlan('simple_test', **settings)
+
+
+@pytest.mark.parametrize('prefetch', [0, 1])
+def test_render_cache_is_reused_within_pass_and_released_on_exit(prefetch):
+    plan = DataPlan('simple_test', splits={'train': {'count': 4}}, loader={
+        'device': 'cpu',
+        'render': {'otf_mode': 'tensor_otf', 'fixed_reuse_buffers': True, 'render_prefetch_batches': prefetch},
+    })
+    with plan.loader('train') as loader:
+        batches = iter(loader)
+        first, _ = next(batches)
+        workspace = loader.dataset._fixed_render_workspace
+        assert workspace.retained_bytes > 0
+        next(batches)
+        assert loader.dataset._fixed_render_workspace is workspace
+        assert next(batches, None) is None
+        assert workspace.retained_bytes == 0
+        assert loader.dataset._fixed_render_workspace is None
+        batches = iter(loader)
+        again, _ = next(batches)
+        np.testing.assert_array_equal(first.numpy(), again.numpy())
+        batches.close()
+        assert loader.dataset._fixed_render_workspace is None
+
+
+@pytest.mark.skipif('fork' not in mp.get_all_start_methods(), reason='fork unavailable')
+@pytest.mark.parametrize('prefetch', [0, 1])
+def test_fork_starts_before_render_thread_and_exits_each_pass(monkeypatch, prefetch):
+    plan = DataPlan('simple_test', splits={'train': {'count': 4}}, loader={
+        'device': 'cpu', 'num_workers': 2,
+        'render': {'render_prefetch_batches': prefetch},
+    })
+    workers = []
+    process = mp.get_context('fork').Process
+    start = process.start
+
+    def record_start(worker):
+        assert threading.current_thread() is threading.main_thread()
+        assert not any(t.name.startswith('moving-rir-render-') for t in threading.enumerate())
+        start(worker)
+        workers.append(worker)
+
+    monkeypatch.setattr(process, 'start', record_start)
+    with plan.loader('train') as loader:
+        init_worker = loader._loader.worker_init_fn
+        parent_frozen = gc.get_freeze_count()
+
+        def check_child_gc(worker_id):
+            init_worker(worker_id)
+            assert gc.get_freeze_count() > parent_frozen
+            gc.collect()
+
+        loader._loader.worker_init_fn = check_child_gc
+        for epoch in range(2):
+            loader.set_epoch(epoch)
+            assert len(list(loader)) == 2
+            assert len(workers) == 2 * (epoch + 1)
+            assert all(not worker.is_alive() for worker in workers)
+            assert gc.get_freeze_count() == parent_frozen
+
+
+def test_packaged_loader_defaults():
+    configs = ROOT.parents[1] / 'data_library' / 'configs'
+    fastest = configs / 'found_fastest_preset'
+    paths = list(configs.glob('plan*.json')) + list(fastest.rglob('plan.json'))
+    plans = [DataPlan.from_file(path) for path in paths]
+    plans.extend(DataPlan(name) for name in DataPlan.presets())
+    plans.extend(DataPlan('simple_test', renderer=name) for name in DatasetConfig.available_presets())
+    for plan in plans:
+        for split in ('train', 'val', 'test'):
+            assert plan.loader_settings(split)['persistent_workers'] is False
+            assert plan.loader_settings(split)['persistent_render_cache'] is False
+            assert plan.config(split).worker_start_method == 'fork'
+    for family in ('dynamic', 'fixed_0p6s'):
+        for batch in (1, 2, 4, 8, 16, 32, 64):
+            folder = fastest / family if batch == 64 else fastest / 'by_batch_size' / family / f'b{batch}'
+            assert DataPlan.from_file(folder / 'plan.json').loader_settings('train')['batch_size'] == batch
+
+
+def test_missing_loader_controls_use_release_defaults():
+    data, loader = DataPlan('simple_test').documents()
+    loader.pop('persistent_workers')
+    loader.pop('persistent_render_cache')
+    loader['render'].pop('worker_start_method')
+    plan = DataPlan.from_dicts(data, loader)
+    assert plan.config('val').worker_start_method == 'fork'
+    for key in ('persistent_workers', 'persistent_render_cache'):
+        assert plan.loader_settings('val')[key] is False
+        with pytest.raises(ValueError, match=key):
+            DataPlan('simple_test', loader={key: 'false'})
+
+
+@pytest.mark.parametrize('method', mp.get_all_start_methods())
+def test_explicit_worker_policy_and_cache_reuse(method):
+    plan = DataPlan('simple_test', splits={'train': {'count': 2}}, loader={
+        'device': 'cpu', 'num_workers': 1, 'persistent_workers': True, 'persistent_render_cache': True,
+        'render': {'worker_start_method': method, 'otf_mode': 'tensor_otf', 'fixed_reuse_buffers': True},
+    })
+    with plan.loader('train') as loader:
+        assert loader._loader.multiprocessing_context.get_start_method() == method
+        list(loader)
+        workspace = loader.dataset._fixed_render_workspace
+        worker, = loader._loader._iterator._workers
+        assert workspace.retained_bytes > 0 and worker.is_alive()
+        list(loader)
+        assert worker.is_alive() and loader.dataset._fixed_render_workspace is workspace
+    assert not worker.is_alive()
+
+
+def test_saved_loader_uses_current_worker_policy(tmp_path):
+    plan = DataPlan('simple_test')
+    with build_loaders(train=plan.config('train'), num_workers=0).train as batches:
+        assert batches._loader.persistent_workers is False
+        assert batches.persistent_render_cache is False
+    generate_saved(plan.dataset('val'), tmp_path / 'val', count=1, device='cpu')
+    saved = DataPlan('simple_test', paths={'archives': {'val': tmp_path / 'val'}},
+                     splits={'val': {'mode': 'saved'}},
+                     loader={'device': 'cpu', 'num_workers': 1, 'render': {'worker_start_method': 'spawn'}})
+    with saved.loader('val') as batches:
+        assert batches._loader.multiprocessing_context.get_start_method() == 'spawn'
+        assert len(list(batches)) == 1

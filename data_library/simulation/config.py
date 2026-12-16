@@ -166,7 +166,7 @@ class DatasetConfig:
     scene_render_mode: str = 'batched'  # sequential retains the old renderer explicitly
     scene_grouping: str = 'fft'  # fft: reduce padded tails; input_order: stable groups
     worker_cpu_threads: int = 1
-    worker_start_method: str = 'spawn'
+    worker_start_method: str = 'fork'
     recipe_transport: str = 'numpy'  # shared_memory bypasses large worker pipe payloads
     precompute_labels: bool = True
     precompute_white_noise: bool = False
@@ -248,8 +248,8 @@ class DatasetConfig:
             raise ValueError('parallel_level must be 1, 2 or 3')
         if not isinstance(self.tensor_fixed_capacity, bool):
             raise ValueError('tensor_fixed_capacity must be bool')
-        if self.worker_start_method not in ('spawn', 'forkserver'):
-            raise ValueError('worker_start_method must be spawn or forkserver')
+        if self.worker_start_method not in ('spawn', 'forkserver', 'fork'):
+            raise ValueError('worker_start_method must be spawn, forkserver or fork')
         if isinstance(self.fixed_rir_seconds, bool) or not math.isfinite(self.fixed_rir_seconds) or self.fixed_rir_seconds <= 0:
             raise ValueError('fixed_rir_seconds must be finite and positive')
         if not isinstance(self.fixed_reuse_buffers, bool):

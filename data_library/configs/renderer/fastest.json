@@ -30,5 +30,5 @@
   "scene_grouping": "input_order",
   "parallel_level": 3,
   "tensor_fixed_capacity": true,
-  "worker_start_method": "spawn"
+  "worker_start_method": "fork"
 }

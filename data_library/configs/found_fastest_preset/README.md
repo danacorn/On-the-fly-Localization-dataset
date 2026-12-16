@@ -27,6 +27,8 @@ Every lossless preset below was checked against the single-scene `torch` referen
 
 ## Loading a Preset on Any Machine
 
+All 14 plans use `persistent_workers=false`, `persistent_render_cache=false` and `render.worker_start_method="fork"` in their own `loader.json`. Choose `spawn` on Windows or macOS, or `spawn` or `forkserver` where supported for multithreaded parents. The benchmark tables and measurement files retain the original runs with `spawn` and persistent workers.
+
 Pass your local `paths.json` (or a `DataPaths` mapping) when loading any preset directory so corpus locations match your filesystem:
 
 ```python

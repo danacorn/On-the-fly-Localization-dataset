@@ -43,6 +43,12 @@ if __name__ == "__main__":
         doa, vad = labels["doa"], labels["vad_sources"]
 ```
 
+### Worker and cache settings
+
+All presets default to `persistent_workers: false` and `persistent_render_cache: false`. Each pass stops its CPU workers and releases reusable rendering buffers at the end. You can enable either setting independently.
+
+Choose `loader.render.worker_start_method` for your platform. The default is `fork` for Linux. Use `spawn` on Windows or macOS, or `spawn` or `forkserver` where supported if the parent already has threads or CUDA running. Set `num_workers` to `0` to run without worker processes. [Loader settings](data_library/configs/README.md)
+
 ---
 
 ## Browser demos

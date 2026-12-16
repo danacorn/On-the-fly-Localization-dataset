@@ -3,6 +3,7 @@ from dataclasses import replace
 from copy import copy
 from pathlib import Path
 from functools import lru_cache, partial
+import gc
 import hashlib
 import math
 import os
@@ -233,6 +234,8 @@ class MovingDataset(Dataset):
         with self._fixed_render_lock:
             if self._fixed_render_workspace is not None:self._fixed_render_workspace.clear()
             self._fixed_render_workspace=None
+            for _, renderer in self._mix_renderers.values():
+                renderer.clear_render_cache()
 
     def prepare(self,index,epoch=None):
         cfg=self.config;epoch=self.epoch if epoch is None else int(epoch)
@@ -549,6 +552,9 @@ def _cpu_worker(worker_id):
     wrapped=info.dataset if info is not None else None
     dataset=getattr(wrapped,'dataset',wrapped)
     cfg=getattr(dataset,'config',None)
+    if getattr(cfg, 'worker_start_method', None) == 'fork':
+        # Keep inherited LLVM/Triton objects out of child GC. New worker objects still collect.
+        gc.freeze()
     threads=getattr(cfg,'worker_cpu_threads',1)
     torch.set_num_threads(threads)
     from threadpoolctl import threadpool_limits
@@ -563,11 +569,16 @@ class ParentRenderLoader:
     within each group. CPU recipes optionally include geometry labels/noise.
     """
     def __init__(self,dataset,batch_size=1,num_workers=0,device='cuda',shuffle=False,pin_memory=False,
-                 drop_last=False,prefetch_factor=2,persistent_workers=True,shuffle_seed=None,**kwargs):
+                 drop_last=False,prefetch_factor=2,persistent_workers=False,shuffle_seed=None,
+                 persistent_render_cache=False,**kwargs):
         if kwargs:raise TypeError(f'Unknown loader options: {sorted(kwargs)}; scene controls belong in DatasetConfig')
+        if not isinstance(persistent_render_cache, bool):
+            raise ValueError('persistent_render_cache must be a boolean')
+        self.persistent_render_cache = persistent_render_cache
         self.dataset=dataset;self.batch_size=batch_size;self.device=device;self.num_workers=num_workers
         self.pin_memory=pin_memory;self.drop_last=drop_last
         self.last_render_stats=None;self._prefetch_state=None
+        self._sync_iterator = None
         self.recipe_transport,collate,self._restore_batch=_recipe_transport(dataset.config,num_workers)
         options=dict(batch_size=batch_size,num_workers=num_workers,drop_last=drop_last,
                      sampler=_EpochSampler(dataset,shuffle,shuffle_seed),
@@ -597,6 +608,7 @@ class ParentRenderLoader:
     def _synchronous(self):
         self._close_prefetch()
         iterator=iter(self._loader)
+        self._sync_iterator = iterator
         try:
             for recipes in iterator:
                 audio,gt,stats=self._render_recipe_batch(recipes)
@@ -608,10 +620,13 @@ class ParentRenderLoader:
         except BaseException:
             self._stop_recipe_workers(iterator,drain=False)
             raise
+        finally:
+            self._sync_iterator = None
 
     def _prefetched(self):
         self._close_prefetch()
-        state=_RenderPrefetch(self,self.dataset.config.render_prefetch_batches)
+        # Start CPU workers on the caller's thread before starting the render thread.
+        state=_RenderPrefetch(self,self.dataset.config.render_prefetch_batches,iter(self._loader))
         self._prefetch_state=state
         state.start()
         completed=False
@@ -632,7 +647,14 @@ class ParentRenderLoader:
             if self._prefetch_state is state:self._prefetch_state=None
 
     def __iter__(self):
-        return self._prefetched() if self.dataset.config.render_prefetch_batches else self._synchronous()
+        try:
+            if self.dataset.config.render_prefetch_batches:
+                yield from self._prefetched()
+            else:
+                yield from self._synchronous()
+        finally:
+            if not self.persistent_render_cache:
+                self.dataset.clear_render_cache()
 
     def _close_prefetch(self):
         state=getattr(self,'_prefetch_state',None)
@@ -643,9 +665,13 @@ class ParentRenderLoader:
     def close(self):
         """Stop the render producer and persistent CPU workers owned by this loader."""
         self._close_prefetch()
-        iterator = self._loader._iterator
+        # PyTorch only stores its iterator when persistent_workers is enabled.
+        iterator = self._sync_iterator if self._sync_iterator is not None else self._loader._iterator
         if iterator is not None:
             self._stop_recipe_workers(iterator)
+            self._sync_iterator = None
+        if not self.persistent_render_cache:
+            self.dataset.clear_render_cache()
 
     def _stop_recipe_workers(self,iterator,*,drain=True):
         if not self.num_workers or getattr(iterator,'_shutdown',False):
@@ -672,14 +698,14 @@ class _RenderPrefetch:
     Cancellation waits for the in-flight decode/render to reach a safe boundary;
     it cannot interrupt a CUDA kernel or a filesystem read in the middle.
     """
-    def __init__(self,loader,depth):
+    def __init__(self,loader,depth,iterator):
         import queue
         import threading
         self.loader=loader;self.depth=depth
         self.queue=queue.Queue(maxsize=depth+1)  # one spare control/exception slot
         self.slots=threading.Semaphore(depth)
         self.stop=threading.Event();self.finished=threading.Event()
-        self.lock=threading.Lock();self.queued_bytes=0;self.iterator=None
+        self.lock=threading.Lock();self.queued_bytes=0;self.iterator=iterator
         self.stream=None;self.closed=False;self.exhausted=False;self.failed=False
         self.thread=threading.Thread(target=self._produce,name=f'moving-rir-render-{id(self):x}',daemon=True)
 
@@ -689,7 +715,6 @@ class _RenderPrefetch:
         import contextlib
         dev=torch.device(self.loader.device)
         try:
-            self.iterator=iter(self.loader._loader)
             if dev.type=='cuda':
                 with torch.cuda.device(dev):self.stream=torch.cuda.Stream(device=dev)
             context=torch.cuda.stream(self.stream) if self.stream is not None else contextlib.nullcontext()

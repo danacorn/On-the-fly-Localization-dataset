@@ -82,9 +82,9 @@ class _SavedSampler(Sampler):
 
 
 class SavedLoader:
-    """Epoch-seeded batching of saved samples, with CPU-only spawned workers."""
+    """Epoch-seeded batching of saved samples with CPU-only workers."""
     def __init__(self, dataset, *, batch_size, num_workers, device, shuffle,
-                 drop_last, pin_memory, prefetch_factor, persistent_workers, shuffle_seed=None):
+                 drop_last, pin_memory, prefetch_factor, persistent_workers=False, shuffle_seed=None):
         self.dataset = dataset
         self.batch_size = batch_size
         self.num_workers = num_workers
@@ -96,7 +96,7 @@ class SavedLoader:
             generator=torch.Generator().manual_seed(dataset.config.seed),
         )
         if num_workers:
-            options.update(multiprocessing_context='spawn', prefetch_factor=prefetch_factor,
+            options.update(multiprocessing_context=dataset.config.worker_start_method, prefetch_factor=prefetch_factor,
                            persistent_workers=persistent_workers)
         self._loader = DataLoader(dataset, **options)
 
@@ -126,12 +126,14 @@ class SavedLoader:
 
 def make_loader(spec, *, batch_size=1, num_workers=0, device='cpu', shuffle=False,
                 drop_last=False, pin_memory=False, prefetch_factor=2,
-                persistent_workers=True, mic_positions=None, shuffle_seed=None):
+                persistent_workers=False, persistent_render_cache=False, mic_positions=None, shuffle_seed=None):
     """Return one loader; CUDA rendering never occurs inside a worker.
 
     Training code calls ``loader.set_epoch(epoch)`` before each epoch. For
     validation/test use the defaults (no shuffle, no dropped final batch), or
     use ``build_loaders`` to enforce those defaults automatically.
+    By default CPU workers stop and the RIR and overlap-add workspace is
+    released after each pass. Both can be retained independently.
     """
     batch_size = _positive_integer(batch_size, 'batch_size')
     num_workers = _positive_integer(num_workers, 'num_workers', allow_zero=True)
@@ -144,7 +146,8 @@ def make_loader(spec, *, batch_size=1, num_workers=0, device='cpu', shuffle=Fals
         loader = ParentRenderLoader(
             dataset, batch_size=batch_size, num_workers=num_workers, device=str(target_device),
             shuffle=shuffle, drop_last=drop_last, pin_memory=pin_memory,
-            prefetch_factor=prefetch_factor, persistent_workers=persistent_workers, shuffle_seed=shuffle_seed,
+            prefetch_factor=prefetch_factor, persistent_workers=persistent_workers,
+            persistent_render_cache=persistent_render_cache, shuffle_seed=shuffle_seed,
         )
         # DataLoader worker seeding must not consume the model's global RNG.
         loader._loader.generator = torch.Generator().manual_seed(dataset.config.seed)
@@ -204,7 +207,7 @@ def _validate_splits(datasets):
 
 def build_loaders(*, train=None, val=None, test=None, batch_size=1, num_workers=0,
                   device='cpu', mic_positions=None, pin_memory=False,
-                  prefetch_factor=2, persistent_workers=True, train_drop_last=False):
+                  prefetch_factor=2, persistent_workers=False, persistent_render_cache=False, train_drop_last=False):
     """Build compatible mixed saved/on-the-fly train/val/test loaders.
 
     Each split accepts a DatasetConfig or saved directory; omit unwanted splits.
@@ -231,6 +234,6 @@ def build_loaders(*, train=None, val=None, test=None, batch_size=1, num_workers=
             dataset, batch_size=batches[index], num_workers=workers[index], device=device,
             shuffle=name == 'train', drop_last=bool(train_drop_last) if name == 'train' else False,
             pin_memory=pin_memory, prefetch_factor=prefetch_factor,
-            persistent_workers=persistent_workers,
+            persistent_workers=persistent_workers, persistent_render_cache=persistent_render_cache,
         )
     return SplitLoaders(**loaders)

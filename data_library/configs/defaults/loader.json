@@ -3,7 +3,8 @@
   "num_workers": 0,
   "pin_memory": true,
   "prefetch_factor": 2,
-  "persistent_workers": true,
+  "persistent_workers": false,
+  "persistent_render_cache": false,
   "render": {
     "audio_cache_mb": 128,
     "conv_backend": "vectorized",
@@ -29,7 +30,7 @@
     "source_chunk_size": 2,
     "tensor_fixed_capacity": true,
     "worker_cpu_threads": 1,
-    "worker_start_method": "spawn",
+    "worker_start_method": "fork",
     "direct_sample_chunk": 4096
   },
   "rir_chunks": {

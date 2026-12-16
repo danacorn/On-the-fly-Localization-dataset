@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "moving-rir-dataset"
-version = "0.15.1"
+version = "0.15.2"
 description = "On-the-fly batch parallel multichannel moving-source & array dataloader for PyTorch"
 readme = "README.md"
 requires-python = ">=3.10"

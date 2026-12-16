@@ -160,8 +160,10 @@ class DataPlan:
         self.training, self.evaluation = _run_options(training, evaluation)
         self._data, self._loader = data, loader
         _keys(data, ('mic_positions', 'scene', 'rir', 'splits'), 'data')
+        loader.setdefault('persistent_workers', False)
+        loader.setdefault('persistent_render_cache', False)
         _keys(loader, ('device', 'num_workers', 'pin_memory', 'prefetch_factor',
-                       'persistent_workers', 'render', 'rir_chunks', 'splits'), 'loader')
+                       'persistent_workers', 'persistent_render_cache', 'render', 'rir_chunks', 'splits'), 'loader')
         split_fields = {'mode', 'seed', 'count',
                         't60', 'white_snr', 'directional_snr', 'rir_ranges', 'trajectory_height_profile',
                         't60_curriculum', 'rir_mix'}
@@ -180,6 +182,7 @@ class DataPlan:
                 rir_settings.setdefault(name, acoustic_fields[name].default)
         _keys(rir_settings, acoustic_fields, 'data.rir')
         if isinstance(loader.get('render'), dict):
+            loader['render'].setdefault('worker_start_method', DatasetConfig.worker_start_method)
             for name, default in (('ola_backend', 'auto'), ('conv_precision', 'fp32'),
                                   ('late_ola_stride', 1), ('early_rir_seconds', 0.1)):
                 loader['render'].setdefault(name, default)
@@ -220,7 +223,7 @@ class DataPlan:
             options = self.loader_settings(split)
             if split != 'train' and (options['shuffle'] or options['drop_last']):
                 raise ValueError(f'{split} evaluation requires shuffle=false and drop_last=false')
-            for key in ('shuffle', 'drop_last', 'pin_memory', 'persistent_workers'):
+            for key in ('shuffle', 'drop_last', 'pin_memory', 'persistent_workers', 'persistent_render_cache'):
                 if not isinstance(options[key], bool):
                     raise ValueError(f'{key} must be a boolean')
             for key in ('batch_size', 'num_workers', 'prefetch_factor'):
@@ -281,7 +284,8 @@ class DataPlan:
         mics = np.asarray(manifest['mic_positions'])
         if mics.shape != self.mic_positions.shape or not np.allclose(mics, self.mic_positions, rtol=0, atol=1e-7):
             raise ValueError(f'{split}: saved mic positions/order differ from configured topology')
-        return replace(config, count=manifest['count'])
+        # Reading a saved split uses the current loader's worker policy.
+        return replace(config, count=manifest['count'], worker_start_method=self._configs[split].worker_start_method)
 
     def config(self, split):
         """Actual DatasetConfig, taking acoustic settings from the manifest in saved mode."""
@@ -299,7 +303,9 @@ class DataPlan:
             return TrustedLegacyDataset(self._saved[split], self._configs[split], self.mic_positions, trusted=True)
         config = self.config(split)
         if mode == 'saved':
-            return SavedDataset(self._saved[split])
+            saved = SavedDataset(self._saved[split])
+            saved.config = config
+            return saved
         if not config.synthetic_audio and self.paths.root is None:
             if getattr(self.paths, split) is None:
                 raise ValueError(f'Supply paths.{split} for speech before opening the {split} loader')

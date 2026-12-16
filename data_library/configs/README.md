@@ -245,7 +245,8 @@ Other acoustic fields are fixed in `rir`, with optional separate variants in `ri
 | `num_workers` | Nonnegative number of CPU data-preparation workers. 0 prepares in the calling process. |
 | `pin_memory` | For CUDA-capable runs, pins CPU outputs for host-to-device transfer. |
 | `prefetch_factor` | Positive number of worker batches prepared ahead per worker when workers are enabled. |
-| `persistent_workers` | Keeps CPU workers alive across loader iterations when enabled. |
+| `persistent_workers` | Defaults to `false`. CPU workers exit after each pass. Set to `true` to keep them across passes when `num_workers > 0`. |
+| `persistent_render_cache` | Defaults to `false`. The loader releases fixed RIR buffers and overlap-add plans when a pass ends or is closed. With `render.fixed_reuse_buffers=true`, batches within a pass still reuse the workspace. Set to `true` for reuse across passes. This setting is independent of CPU workers and PyTorch's CUDA allocator cache. |
 | `splits.train.batch_size` | Number of scenes returned per loader batch. `val` and `test` have their own batch sizes. |
 | `splits.train.shuffle` | Shuffles the train samples reproducibly. Validation and test use false. |
 | `splits.train.drop_last` | Drops a final incomplete batch if true. Validation and test use false. |
@@ -274,7 +275,7 @@ Other acoustic fields are fixed in `rir`, with optional separate variants in `ri
 | `recipe_transport` | `numpy` or `shared_memory` for worker recipes. With `num_workers > 0` and `shared_memory`, batched `hybrid/native` in `dynamic_otf` and `fixed_otf` automatically packs worker `PreparedBatch` storage (including `prepare_rir_host` CPU RNG latents), matching `tensor_otf` host offload while retaining natural RIR lengths and `scene_grouping="fft"` in `dynamic_otf`. |
 | `render_prefetch_batches` | 0, 1 or 2 parent-rendered batches ahead when supported. Budget for their outputs when overlapping synthesis and training. |
 | `worker_cpu_threads` | Positive thread count per CPU recipe worker. |
-| `worker_start_method` | `spawn` or `forkserver` where the platform supports it. |
+| `worker_start_method` | Defaults to `fork` for Linux. Choose `spawn` on Windows or macOS. If the parent already uses threads or CUDA, prefer `spawn` or `forkserver` where available to avoid inherited locks or CUDA state. OTF workers start before the render thread and only prepare CPU data. This option also controls saved-data workers. Ignored when `num_workers=0`. |
 | `audio_cache_mb` | Decoded-audio memory budget in MiB per cache/process. 0 disables that in-memory cache. |
 
 | Field in `loader.rir_chunks` | Effect |

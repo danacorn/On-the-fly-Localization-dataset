@@ -9,7 +9,7 @@ This document explains how the library simulates moving multi-microphone room ac
 PyTorch `DataLoader` workers run in separate CPU processes and **never** initialize a CUDA context. All acoustic GPU synthesis runs in the parent process under a bounded VRAM envelope:
 
 ```text
-  CPU DataLoader Workers (num_workers >= 1, spawn / forkserver)
+  CPU DataLoader Workers (num_workers >= 1, fork / spawn / forkserver)
   ┌─────────────────────────────────────────────────────────────────────┐
   │ 1. Deterministic scene seed: blake2b + SeedSequence(seed,epoch,idx) │
   │ 2. Sample room, T60, wall absorption, trajectories, SNRs            │
@@ -31,7 +31,8 @@ PyTorch `DataLoader` workers run in separate CPU processes and **never** initial
 
 **Why this split matters:**
 * **Reproducibility across worker counts:** Every scene draws its random numbers from an explicit `(seed, epoch, index, split)` `SeedSequence`, independent of worker count, scheduling order, or batch size.
-* **Single CUDA context:** Avoiding CUDA inside workers saves ~1–2 GiB of redundant context overhead per worker and prevents multiprocessing deadlocks.
+* **Worker startup.** The parent starts CPU workers before its render thread and owns the CUDA context. With `fork`, each child calls `gc.freeze()` at initialization to keep its cyclic garbage collector from finalizing inherited LLVM/Triton objects. New objects created in the worker still undergo collection. This cannot protect against locks inherited from other threads. Prefer `spawn` or `forkserver` where supported if threads or CUDA are already running.
+* **End of a pass.** Workers stop and the loader releases reusable render buffers by default. `persistent_workers` and `persistent_render_cache` control reuse between passes independently. PyTorch can still reserve freed GPU memory for later allocations.
 * **Zero-copy worker handoff:** Large audio, geometry, and precomputed host RIR latents are packed into a single 64-byte-aligned shared-memory tensor (`PreparedBatch`) so only one file descriptor crosses the process boundary per batch.
 
 ---

@@ -121,7 +121,7 @@ def generate_saved(dataset,path,count=None,include_details=False,compressed=True
         generator=torch.Generator().manual_seed(dataset.config.seed),
         worker_init_fn=_cpu_worker)
     if num_workers:
-        options.update(multiprocessing_context=dataset.config.worker_start_method,prefetch_factor=int(prefetch_factor),persistent_workers=True)
+        options.update(multiprocessing_context=dataset.config.worker_start_method,prefetch_factor=int(prefetch_factor))
     loader=DataLoader(_Recipes(dataset),**options);iterator=None
     pending=deque();pending_bytes=0;peak_bytes=0;max_bytes=int(max_pending_mb*2**20)
     groups=Counter();fallbacks=Counter();scatter_backends=Counter();pool=ThreadPoolExecutor(max_workers=int(writer_workers)) if writer_workers else None

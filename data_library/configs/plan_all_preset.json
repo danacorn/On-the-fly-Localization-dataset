@@ -36,6 +36,11 @@
   "loader": {
     "device": "auto",
     "num_workers": 2,
+    "persistent_workers": false,
+    "persistent_render_cache": false,
+    "render": {
+      "worker_start_method": "fork"
+    },
     "splits": {
       "train": {
         "batch_size": 4

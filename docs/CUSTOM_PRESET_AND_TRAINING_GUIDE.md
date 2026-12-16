@@ -111,8 +111,10 @@ Start from [`plan_all_preset.json`](../data_library/configs/plan_all_preset.json
     "num_workers": 6,
     "pin_memory": true,
     "prefetch_factor": 2,
-    "persistent_workers": true,
+    "persistent_workers": false,
+    "persistent_render_cache": false,
     "render": {
+      "worker_start_method": "fork",
       "otf_mode": "dynamic_otf",
       "scene_grouping": "fft",
       "scene_microbatch_size": 8,
@@ -275,7 +277,7 @@ mic_positions = plan.mic_positions  # [M, 3] float32 numpy array (meters)
 
 ### Step 2 — Drop Into Your PyTorch Training Loop
 
-Always guard multiprocessing workers under `if __name__ == "__main__":` (required for `spawn` workers) and wrap loaders in a `with` block so persistent CPU workers and prefetch threads shut down cleanly:
+Choose `loader.render.worker_start_method` for your environment. The Linux default is `fork`. Use `spawn` on Windows or macOS. If the parent already runs threads or CUDA, prefer `spawn` or `forkserver` where supported. Guard the entry point with `if __name__ == "__main__":` and use a `with` block to close the loader even when a loop ends early.
 
 ```python
 import torch
