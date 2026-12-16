@@ -560,7 +560,12 @@ def render_many(dataset,recipes,device=None,*,tensor_output=True,return_stats=Fa
             middle=len(indices)//2;run(indices[:middle]);run(indices[middle:]);return
         output[torch.as_tensor(indices,device=dev)]=value
         stats['actual_microbatch_sizes'].append(len(indices));stats['input_indices_per_group'].append(indices)
-    for indices in dataset._render_groups_impl(recipes,cfg,rir_cfg):run(indices)
+    try:
+        for indices in dataset._render_groups_impl(recipes,cfg,rir_cfg):
+            run(indices)
+    finally:
+        # Break the recursive closure's cycle so it cannot retain GPU audio until cyclic GC.
+        del run
     if not bool(torch.isfinite(output).all()):raise FloatingPointError('Nonfinite batched microphone signal')
     if is_prepared and all('_prepared_labels' in m for m in meta_entries):
         labels=[m['_prepared_labels'] for m in meta_entries]
