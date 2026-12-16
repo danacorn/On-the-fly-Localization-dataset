@@ -1,5 +1,7 @@
 {
   "device": "auto",
+  "compile_mode": null,
+  "validation_source": "simulated",
   "epochs": 2,
   "seed": 1,
   "cpu_threads": 2,

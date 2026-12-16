@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dynamic = ["dependencies"]
 
 [project.optional-dependencies]
-examples = ["pandas>=2", "matplotlib>=3.7", "pillow>=9", "filelock>=3"]
+examples = ["pandas>=2", "matplotlib>=3.7", "pillow>=9", "filelock>=3", "tqdm>=4.65"]
 notebooks = ["jupyterlab>=4", "matplotlib>=3.7"]
 test = ["pytest>=7"]
 

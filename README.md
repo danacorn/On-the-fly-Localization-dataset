@@ -49,6 +49,17 @@ All presets default to `persistent_workers: false` and `persistent_render_cache:
 
 Choose `loader.render.worker_start_method` for your platform. The default is `fork` for Linux. Use `spawn` on Windows or macOS, or `spawn` or `forkserver` where supported if the parent already has threads or CUDA running. Set `num_workers` to `0` to run without worker processes. [Loader settings](data_library/configs/README.md)
 
+### Optional SpatialGRU example
+
+Set the `plan` path in [the run config](examples/training/configs/runs/default.json). From the repository root, install the example dependencies and start training.
+
+```bash
+python -m pip install ".[examples]"
+python -m examples.training.run
+```
+
+The example validates each epoch and tests the best checkpoint. It shows terminal progress, releases unused CUDA memory between phases and processes LOCATA recordings longest first. [Configure LOCATA and optional torch.compile](examples/training/README.md)
+
 ---
 
 ## Browser demos
@@ -145,6 +156,6 @@ This codebase builds on, draws substantial inspiration from, and interoperates w
 ## Testing
 
 ```bash
-python -m pip install ".[test]"
-pytest examples/tests/
+python -m pip install ".[test,examples]"
+python -m pytest examples/tests/
 ```

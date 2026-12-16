@@ -5,6 +5,7 @@ import random
 
 
 DEFAULTS = {
+    'compile_mode': None,
     'initialization': 'default',
     'initialization_seed': None,
     'shuffle_seed': None,
@@ -15,6 +16,9 @@ DEFAULTS = {
 
 
 def validate_controls(config):
+    modes = ('default', 'reduce-overhead', 'max-autotune', 'max-autotune-no-cudagraphs')
+    if config['compile_mode'] is not None and config['compile_mode'] not in modes:
+        raise ValueError(f"training.compile_mode must be null or one of {', '.join(modes)}")
     if config['initialization'] not in ('default', 'xavier'):
         raise ValueError('training.initialization must be default or xavier')
     for name in ('initialization_seed', 'shuffle_seed'):

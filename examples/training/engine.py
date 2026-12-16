@@ -3,6 +3,46 @@ import math
 from time import perf_counter
 import torch
 from torch.nn.utils import clip_grad_norm_
+from tqdm import tqdm
+
+
+def release_cuda_cache(device):
+    """Return unused allocator blocks only after a phase's local tensors are gone."""
+    if device.type == 'cuda':
+        torch.cuda.empty_cache()
+
+
+def progress(items, desc, *, unit='batch', total=None):
+    return tqdm(items, desc=desc, unit=unit, total=total, dynamic_ncols=True,
+                mininterval=0.5, miniters=1, disable=None, leave=False)
+
+
+def epoch_batches(loader, desc, loss_sum):
+    """Show the running per-scene loss without synchronizing CUDA on every batch."""
+    with progress(loader, desc) as bar:
+        if bar.disable:
+            yield from loader
+            return
+        if loss_sum.is_cuda:
+            snapshot = torch.empty((), dtype=loss_sum.dtype, pin_memory=True)
+            ready = torch.cuda.Event()
+        seen = pending = 0
+        next_update = perf_counter()
+        for index, (audio, labels) in enumerate(bar, 1):
+            yield audio, labels
+            seen += len(audio)
+            if pending and ready.query():
+                bar.set_postfix(loss=f'{snapshot.item() / pending:.5f}', refresh=False)
+                pending = 0
+            now = perf_counter()
+            if index == len(loader) or (not loss_sum.is_cuda and now >= next_update):
+                bar.set_postfix(loss=f'{loss_sum.item() / seen:.5f}', refresh=False)
+                next_update = now + bar.mininterval
+            elif loss_sum.is_cuda and not pending and now >= next_update:
+                snapshot.copy_(loss_sum, non_blocking=True)
+                ready.record()
+                pending = seen
+                next_update = now + bar.mininterval
 
 
 def pieces(audio, labels, size, device):
@@ -26,7 +66,7 @@ def autocast(device, precision):
     return torch.autocast(device.type, dtype=dtype, enabled=precision != 'fp32')
 
 
-def train_epoch(model, criterion, loader, optimizer, scaler, config, device):
+def train_epoch(model, criterion, loader, optimizer, scaler, config, device, *, desc='Train'):
     model.train()
     criterion.train()
     optimizer.zero_grad(set_to_none=True)
@@ -34,7 +74,7 @@ def train_epoch(model, criterion, loader, optimizer, scaler, config, device):
     samples = updates = pending_samples = 0
     total_loss = torch.zeros((), device=device)
     parameters = [p for group in optimizer.param_groups for p in group['params']]
-    for batch_no, (audio, labels) in enumerate(loader, 1):
+    for batch_no, (audio, labels) in enumerate(epoch_batches(loader, desc, total_loss), 1):
         for waveform, target in pieces(audio, labels, config['microbatch_size'], device):
             with autocast(device, config['precision']):
                 loss_sum = per_batch_sum(criterion(model(waveform), target), len(waveform))
@@ -73,12 +113,12 @@ def decoded(model, output):
 
 
 @torch.inference_mode()
-def validate(model, criterion, loader, config, device, sweep):
+def validate(model, criterion, loader, config, device, sweep, *, desc='Validation'):
     model.eval()
     criterion.eval()
     total = torch.zeros((), device=device)
     count = 0
-    for audio, labels in loader:
+    for audio, labels in epoch_batches(loader, desc, total):
         for wave, target in pieces(audio, labels, config['eval_microbatch_size'], device):
             with autocast(device, config['precision']):
                 output = model(wave)

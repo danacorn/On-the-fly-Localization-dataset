@@ -22,6 +22,8 @@ class SpatialGRU(nn.Module):
         self.temporal = nn.GRU(hidden_size, hidden_size, batch_first=True)
         self.head = nn.Linear(hidden_size, self.slots * 4)
 
+    # Keep complex STFT/IPD in eager PyTorch for variable-length recordings.
+    @torch.compiler.disable
     def extract_features(self, audio):
         """Fixed, label-clock STFT/IPD features [batch, frames, features]."""
         batch, samples, channels = audio.shape
@@ -42,9 +44,15 @@ class SpatialGRU(nn.Module):
         features = features.unfold(-1, width, self.frame_step // self.hop)[..., :frames, :].mean(-1)
         return features.flatten(1, 2).transpose(1, 2)
 
+    @torch.compiler.disable
+    def _run_gru(self, encoded):
+        # Run the native GRU between the compiled encoder and prediction head.
+        hidden, _ = self.temporal(encoded)
+        return hidden
+
     def forward_features(self, sequence):
         batch, frames = sequence.shape[:2]
-        hidden, _ = self.temporal(self.encode(sequence))
+        hidden = self._run_gru(self.encode(sequence))
         output = self.head(hidden).reshape(batch, frames, self.slots, 4).float()
         vectors = F.normalize(output[..., :3], dim=-1, eps=1e-6)
         x, y, z = vectors.unbind(-1)

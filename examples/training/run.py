@@ -81,7 +81,7 @@ def model_context(plan, split):
 
 def fit(cfg, model, ctx, plan, device, root, wb, *, signature, resume):
     import torch
-    from .engine import predictor, train_epoch, validate
+    from .engine import predictor, release_cuda_cache, train_epoch, validate
     from .evaluation import make_validation_sweep
     from .evaluation.runner import calibrate_locata_dev, calibration_spec
     from .training_controls import ModelEMA, epoch_rates, random_state, restore_random_state
@@ -95,9 +95,14 @@ def fit(cfg, model, ctx, plan, device, root, wb, *, signature, resume):
     ema = ModelEMA(model, t['ema_decay']) if t['ema_decay'] is not None else None
     if ema is not None:
         optimizer.register_step_post_hook(ema.update)
+        if t['compile_mode']:
+            ema.model.compile(mode=t['compile_mode'])
     start_epoch, best, history = 0, None, []
     if resume:
         state = torch.load(root/'state.pt', map_location='cpu', weights_only=True)
+        if state['format'] == 1:
+            # Earlier checkpoints always ran eagerly and omitted compile_mode.
+            state['signature']['training'].setdefault('compile_mode', None)
         if state['format'] != 1 or state['signature'] != signature:
             raise ValueError('Resume requires the original model, data, evaluation and training settings')
         start_epoch, best, history = state['latest']['epoch'], state['best'], state['history']
@@ -121,17 +126,21 @@ def fit(cfg, model, ctx, plan, device, root, wb, *, signature, resume):
             train.set_epoch(epoch)
             for group in optimizer.param_groups:
                 group['lr'] = rates[epoch]
-            training = train_epoch(model, criterion, train, optimizer, scaler, t, device)
+            label = f"Epoch {epoch + 1}/{t['epochs']}"
+            training = train_epoch(model, criterion, train, optimizer, scaler, t, device, desc=f'{label} train')
+            release_cuda_cache(device)
             training['learning_rate'] = rates[epoch]
             selected_model = ema.evaluation_model(model) if ema is not None else model
             settings = cfg['evaluation']
-            validation = validate(selected_model, criterion, val, t, device, make_validation_sweep(settings))
+            validation = validate(selected_model, criterion, val, t, device, make_validation_sweep(settings),
+                                  desc=f'{label} validation')
+            release_cuda_cache(device)
             selection = validation
             record = dict(epoch=epoch+1, train=training, validation=validation,
                           validation_source=t['validation_source'])
             if t['validation_source'] == 'locata_dev':
                 selection, dev_ids = calibrate_locata_dev(
-                    predictor(selected_model, t, device), settings, device=device,
+                    predictor(selected_model, t, device), settings, device=device, desc=f'{label} LOCATA dev',
                     sample_rate=ctx['fs'], segment_length=ctx['segment_length'],
                     segment_step=ctx['segment_step'], microphone_count=ctx['microphone_count'])
                 record['locata_dev'] = dict(selection, recordings=dev_ids)
@@ -185,7 +194,7 @@ def fit(cfg, model, ctx, plan, device, root, wb, *, signature, resume):
 
 def run(cfg, plan, *, resume=False, init_checkpoint=None):
     import torch
-    from .engine import predictor
+    from .engine import predictor, progress, release_cuda_cache
     from .evaluation import check_config, evaluate
     cfg = apply_plan_options(cfg, plan)
     t = cfg['training']
@@ -241,6 +250,9 @@ def run(cfg, plan, *, resume=False, init_checkpoint=None):
         if initial['model_config'] != model_spec or initial['context'] != ctx:
             raise ValueError('Initial checkpoint requires the same model configuration, geometry and label clock')
         model.load_state_dict(initial['model'])
+    if t['compile_mode']:
+        # In-place torch.compile keeps checkpoint keys compatible with eager models.
+        model.compile(mode=t['compile_mode'])
     dest.mkdir(parents=True, exist_ok=resume)
     snapshot = dict(cfg, effective_model=model_spec, model_context=ctx, effective_device=str(device))
     if init_checkpoint is not None:
@@ -282,6 +294,7 @@ def run(cfg, plan, *, resume=False, init_checkpoint=None):
             signature['data'] = {split: snapshot['effective_splits'][split] for split in ('train','val')}
             fit(cfg, model, ctx, plan, device, root, wb,
                 signature=json.loads(json.dumps(signature)), resume=resume)
+            release_cuda_cache(device)  # Optimizer and optional EMA weights are now out of scope.
             preview = cfg['evaluation']['visualization'].get('best_validation_preview', False)
             if mode == 'train' and not preview:
                 return dest
@@ -309,7 +322,10 @@ def run(cfg, plan, *, resume=False, init_checkpoint=None):
         # Finish the validation pass and release its OTF workers and render buffers before opening test.
         def batches(split):
             with plan.loader(split) as loader:
-                yield from loader
+                limit = settings['simulated']['limit'] if split == 'test' else None
+                total = len(loader) if limit is None else min(len(loader), math.ceil(limit / loader.batch_size))
+                with progress(loader, f'Simulated {split}', total=total) as bar:
+                    yield from bar
 
         test_loader = stack.enter_context(closing(batches('test'))) if 'simulated' in settings['datasets'] else None
         val_loader = stack.enter_context(closing(batches('val'))) if recalculate_sim else None

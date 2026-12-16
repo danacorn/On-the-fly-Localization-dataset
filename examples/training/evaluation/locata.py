@@ -10,7 +10,8 @@ import torch
 from data_library import segment_labels
 
 
-def recordings(settings):
+def recording_paths(settings):
+    """Apply task, recording and count filters without opening any audio."""
     location = settings['root']
     if not location:
         raise ValueError('Supply paths.locata for the directory containing dev/ and eval/')
@@ -38,6 +39,44 @@ def recordings(settings):
     return result
 
 
+def recordings(settings, sample_rate=None):
+    """Keep the selected set intact and process the longest inputs first."""
+    files = recording_paths(settings)
+    files.sort(key=lambda item: _duration(item[1], settings, sample_rate), reverse=True)
+    return files
+
+
+def _sample_count(available, rate, settings):
+    seconds = settings['max_seconds']
+    return available if seconds is None else min(available, round(rate * seconds))
+
+
+def _duration(wav, settings, sample_rate):
+    info = sf.info(wav)
+    rate = sample_rate or info.samplerate
+    if settings['trim_initial_silence']:
+        # The trim point depends on channel 0 after resampling.
+        audio, start = _read_audio(wav, rate, trim=True, first_channel=True)
+        count = len(audio) - start
+    else:
+        count = (info.frames * rate + info.samplerate - 1) // info.samplerate
+    return _sample_count(count, rate, settings) / rate
+
+
+def _read_audio(wav, sample_rate, trim, *, first_channel=False):
+    audio, original_rate = sf.read(wav, dtype='float32', always_2d=True)
+    if first_channel:
+        audio = audio[:, :1]
+    if original_rate != sample_rate:
+        factor = np.gcd(original_rate, sample_rate)
+        audio = resample_poly(audio, sample_rate//factor, original_rate//factor, axis=0).astype(np.float32)
+    start = 0
+    if trim:
+        hits = np.flatnonzero(audio[:,0] > 0.15*audio[:,0].max())
+        start = int(hits[0]) if len(hits) else 0
+    return audio, start
+
+
 def _coordinates(table):
     return table[['x', 'y', 'z']].to_numpy(dtype=np.float64)
 
@@ -45,19 +84,10 @@ def _coordinates(table):
 def load_recording(wav, settings, sample_rate, segment_length, segment_step, microphone_count):
     array = settings['array']
     directory = wav.parent
-    audio, original_rate = sf.read(wav, dtype='float32', always_2d=True)
-    if original_rate != sample_rate:
-        factor = np.gcd(original_rate, sample_rate)
-        audio = resample_poly(audio, sample_rate//factor, original_rate//factor, axis=0).astype(np.float32)
+    audio, start = _read_audio(wav, sample_rate, settings['trim_initial_silence'])
     if audio.shape[1] != microphone_count:
         raise ValueError(f'{wav} has {audio.shape[1]} channels, model expects {microphone_count}')
-    start = 0
-    if settings['trim_initial_silence']:
-        hits = np.flatnonzero(audio[:,0] > 0.15*audio[:,0].max())
-        start = int(hits[0]) if len(hits) else 0
-    count = len(audio)-start
-    if settings['max_seconds'] is not None:
-        count = min(count, round(sample_rate*settings['max_seconds']))
+    count = _sample_count(len(audio) - start, sample_rate, settings)
     if count < segment_length:
         raise ValueError(f'{wav}: chosen interval must include a complete frame of {segment_length} samples')
     audio = audio[start:start+count]
@@ -117,4 +147,5 @@ def predict_recording(predict, audio, sample_rate, segment_length, segment_step,
                              f'got {prediction["doa"].shape}')
         directions.append(prediction['doa'][:,:valid].detach().cpu())
         activities.append(prediction['activity'][:,:valid].detach().cpu())
+        del prediction
     return dict(doa=torch.cat(directions,dim=1),activity=torch.cat(activities,dim=1))

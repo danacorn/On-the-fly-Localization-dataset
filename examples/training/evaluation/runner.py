@@ -8,7 +8,8 @@ import tempfile
 import numpy as np
 import torch
 
-from .locata import load_recording, predict_recording, recordings
+from ..engine import progress, release_cuda_cache
+from .locata import load_recording, predict_recording, recording_paths, recordings
 from .metrics import ThresholdSweep, as_array, make_validation_sweep, targets
 from .visualization import save_visualizations
 
@@ -19,7 +20,8 @@ def _simulation_stream(predict, loader, limit, device):
     if limit is not None and (type(limit) is not int or limit < 1):
         raise ValueError('simulated.limit must be null or a positive integer')
     seen = 0
-    for audio, labels in loader:
+    batches = iter(loader)
+    for audio, labels in batches:
         count = len(audio) if limit is None else min(len(audio),limit-seen)
         prediction = predict(audio[:count].to(device))
         doa, activity = targets(labels)
@@ -37,11 +39,14 @@ def _simulation_stream(predict, loader, limit, device):
             yield meta, pred[i], prob[i], doa[i], activity[i], 0.
             seen += 1
         if limit is not None and seen >= limit:
+            # A limited test can otherwise leave the lazy loader suspended into LOCATA.
+            if hasattr(batches, 'close'):
+                batches.close()
             break
 
 
-def _locata_stream(predict, files, cfg, sample_rate, length, step, mics, device):
-    for meta, wav in files:
+def _locata_stream(predict, files, cfg, sample_rate, length, step, mics, device, desc):
+    for meta, wav in progress(files, desc, unit='recording'):
         audio, labels, start = load_recording(wav,cfg,sample_rate,length,step,mics)
         prediction = predict_recording(predict,audio,sample_rate,length,step,cfg['window_seconds'],device)
         gt, occupancy = targets(labels)
@@ -67,12 +72,14 @@ def calibrate_stream(stream, spec):
 
 
 def calibrate_locata_dev(predict, config, *, device, sample_rate, segment_length,
-                         segment_step, microphone_count):
+                         segment_step, microphone_count, desc='LOCATA dev'):
     settings = locata_dev_settings(config['locata'])
-    files = recordings(settings)
+    files = recordings(settings, sample_rate)
     stream = _locata_stream(predict, files, settings, sample_rate, segment_length,
-                            segment_step, microphone_count, device)
-    return calibrate_stream(stream, calibration_spec(config)), [meta['id'] for meta, _ in files]
+                            segment_step, microphone_count, device, desc)
+    selection = calibrate_stream(stream, calibration_spec(config))
+    release_cuda_cache(device)
+    return selection, [meta['id'] for meta, _ in files]
 
 
 def _save_json(path, data):
@@ -143,9 +150,9 @@ def check_config(config, *, check_locata_files=False, check_locata_dev=False):
             raise ValueError(f'locata.{key} must be null or positive seconds')
     check_target = check_locata_files and 'locata' in names
     if check_target or check_locata_dev:
-        checked = {wav for _, wav in recordings(loc)} if check_target else set()
+        checked = {wav for _, wav in recording_paths(loc)} if check_target else set()
         if check_locata_dev or test['threshold'] is None:
-            checked.update(wav for _, wav in recordings(locata_dev_settings(loc)))
+            checked.update(wav for _, wav in recording_paths(locata_dev_settings(loc)))
         for wav in checked:
             folder = wav.parent
             source_list = sorted(folder.glob('position_source_*.txt'))
@@ -176,7 +183,7 @@ def evaluate(predict, simulated_loader, config, output_dir, *, device, sample_ra
     spec = calibration_spec(config)
     names = config['datasets']
     options = config['visualization']
-    files = recordings(config['locata']) if 'locata' in names else []
+    files = recordings(config['locata'], sample_rate) if 'locata' in names else []
     output_dir = Path(output_dir)
     output_dir.parent.mkdir(parents=True,exist_ok=True)
     if output_dir.exists() and any(output_dir.iterdir()):
@@ -201,6 +208,7 @@ def evaluate(predict, simulated_loader, config, output_dir, *, device, sample_ra
                     stream = _simulation_stream(predict, simulated_validation_loader, None, device)
                     source, split = 'simulated_val_max_f1', 'val'
                     selection = calibrate_stream(stream, spec)
+                    release_cuda_cache(device)
                 else:
                     selection, dev_ids = calibrate_locata_dev(
                         predict, config, device=device, sample_rate=sample_rate,
@@ -215,7 +223,7 @@ def evaluate(predict, simulated_loader, config, output_dir, *, device, sample_ra
             stream = (_simulation_stream(predict,simulated_loader,config['simulated']['limit'],device)
                       if name=='simulated' else
                       _locata_stream(predict,files,config['locata'],sample_rate,segment_length,
-                                     segment_step,microphone_count,device))
+                                     segment_step,microphone_count,device,'LOCATA test'))
             totals = ThresholdSweep(**metric_args)
             rows = []
             for idx,(meta,p,pv,g,gv,start) in enumerate(stream):
@@ -237,6 +245,7 @@ def evaluate(predict, simulated_loader, config, output_dir, *, device, sample_ra
                 np.savez_compressed(path.with_suffix('.npz'),**record)
                 if options['plots'] or (options['gif'] and best_checkpoint):
                     save_visualizations(record,options,path,best_checkpoint)
+            release_cuda_cache(device)
             summary = totals.result()
             summary['threshold_source'] = source
             summary['calibration'] = calibration
